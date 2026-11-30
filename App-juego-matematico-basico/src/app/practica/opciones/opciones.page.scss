@@ -1,0 +1,46 @@
+.card-avatar {
+    width: 100px;
+    height: 100px; 
+    margin: 0 auto; 
+  }
+  
+  .villano-description {
+    margin: 16px 0; /* Ajusta el espacio alrededor de la descripción */
+  }
+  
+  ion-card {
+    background-color: rgba(255, 255, 255, 0.8); /* Color blanco con 80% de opacidad */
+    
+  }
+
+  ion-card p{
+    text-align: justify;
+    color: black;
+    text-align: center;
+  }
+
+  ion-card-title {
+    color: black;
+    text-align: center;
+  }
+  .background-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 810px;
+    background: url('/assets/imagenes/Villanos_Fondo.jpg') no-repeat center center;
+    background-size: cover;
+    z-index: -1; /* Asegura que el fondo esté detrás del contenido */
+    
+  }
+
+  .custom-button {
+    --background: #aed1e8  ;  
+    --color: #000;         
+    --border-radius: 100px; 
+    width: 80%;
+    margin-left: 10%;
+    text-transform: none;  
+    font-family: 'Press Start 2P', cursive; 
+  }

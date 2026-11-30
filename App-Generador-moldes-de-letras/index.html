@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de Moldes de Letras Gigantes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Fredoka:wght@500;700&family=Inter:wght@400;500;600;700&family=Montserrat:ital,wght@0,700;0,900;1,700;1,900&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;0,900;1,700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+  <style id="dynamic-print-style"></style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Barra lateral de configuración -->
+    <aside class="sidebar no-print">
+      <header class="brand">
+        <div class="brand-icon" aria-hidden="true">Aa</div>
+        <div>
+          <h1>Moldes Gigantes</h1>
+          <p>Generador automático por hojas</p>
+        </div>
+      </header>
+
+      <div class="controls-scroll">
+        <!-- 1. Texto / Imágenes -->
+        <section class="card">
+          <div class="card-header">
+            <h2 id="content-card-title">1. Tu texto</h2>
+            <button type="button" id="btn-sample" class="btn-link">Ejemplo campaña</button>
+          </div>
+
+          <div id="text-panel">
+            <textarea
+              id="input-text"
+              rows="3"
+              placeholder="Escribe aquí el texto de tu campaña..."
+            >BIENVENIDOS
+CAMPAÑA 2026</textarea>
+
+            <div class="inline-row">
+              <label class="checkbox-label">
+                <input type="checkbox" id="opt-uppercase" checked />
+                <span>Todo en MAYÚSCULAS</span>
+              </label>
+            </div>
+            <div class="inline-row" id="row-unique-letters">
+              <label class="checkbox-label">
+                <input type="checkbox" id="opt-unique-letters" checked />
+                <span>Solo letras únicas (no repetir moldes)</span>
+              </label>
+            </div>
+            <div class="inline-row" id="row-strip-accents">
+              <label class="checkbox-label">
+                <input type="checkbox" id="opt-strip-accents" checked />
+                <span>Unificar tildes (Á→A, Ó→O)</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="images-panel" hidden>
+            <input type="file" id="input-images" accept="image/*" multiple hidden />
+            <div class="upload-actions">
+              <button type="button" id="btn-upload-images" class="btn-secondary">
+                📁 Subir imágenes (PNG, JPG, SVG)
+              </button>
+              <button type="button" id="btn-clear-images" class="btn-link" hidden>Limpiar</button>
+            </div>
+            <div id="images-list" class="images-list">
+              <span class="hint">Sube una o varias imágenes para dividirlas en hojas o agruparlas.</span>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label for="opt-img-opacity">Opacidad (calco)</label>
+                <select id="opt-img-opacity">
+                  <option value="1" selected>100% (Normal)</option>
+                  <option value="0.6">60% (Suave)</option>
+                  <option value="0.35">35% (Calco / ahorro)</option>
+                </select>
+              </div>
+              <div class="field" style="justify-content: flex-end;">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="opt-img-grayscale" />
+                  <span>Blanco y negro</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Resumen automático de conteo -->
+          <div class="stats-box" id="stats-box">
+            <div class="stat-pill">
+              <span class="stat-label" id="stat-chars-label">Letras</span>
+              <strong id="stat-chars">0</strong>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-label">Hojas</span>
+              <strong id="stat-pages">0</strong>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-label">Medida aprox.</span>
+              <strong id="stat-size">0×0 cm</strong>
+            </div>
+          </div>
+          <details class="char-breakdown" id="char-breakdown">
+            <summary>Ver conteo por letra (sin contar a mano)</summary>
+            <div id="char-counts-list" class="char-counts-grid"></div>
+          </details>
+        </section>
+
+        <!-- 2. Modo y Tamaño -->
+        <section class="card">
+          <h2>2. Modo y Tamaño</h2>
+
+          <div class="segmented" role="group" aria-label="Modo de diseño">
+            <button type="button" class="seg-btn active" data-mode="letters">
+              Por letra
+            </button>
+            <button type="button" class="seg-btn" data-mode="banner">
+              Pancarta
+            </button>
+            <button type="button" class="seg-btn" data-mode="images">
+              Imágenes
+            </button>
+          </div>
+          <p class="hint" id="mode-hint">
+            Cada letra se prepara como molde independiente (y si es muy grande, se divide en varias hojas).
+          </p>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="opt-height-cm" id="label-height-cm">Altura real de letra (cm)</label>
+              <div class="input-with-unit">
+                <input type="number" id="opt-height-cm" min="3" max="200" step="0.5" value="20" />
+                <span>cm</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="opt-spacing">Espacio entre elementos (%)</label>
+              <div class="input-with-unit">
+                <input type="number" id="opt-spacing" min="-10" max="60" step="1" value="8" />
+                <span>%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="quick-sizes">
+            <button type="button" class="chip" data-cm="fit">Máx. en 1 hoja</button>
+            <button type="button" class="chip" data-cm="fit4">4 por hoja</button>
+            <button type="button" class="chip" data-cm="10">10 cm</button>
+            <button type="button" class="chip" data-cm="12">12 cm</button>
+            <button type="button" class="chip" data-cm="15">15 cm</button>
+            <button type="button" class="chip active" data-cm="20">20 cm</button>
+            <button type="button" class="chip" data-cm="24">24 cm</button>
+            <button type="button" class="chip" data-cm="35">35 cm</button>
+            <button type="button" class="chip" data-cm="50">50 cm</button>
+          </div>
+
+          <div class="inline-row" id="row-pack-letters">
+            <label class="checkbox-label">
+              <input type="checkbox" id="opt-pack-letters" />
+              <span>Agrupar varios en la misma hoja (solo si caben)</span>
+            </label>
+          </div>
+
+          <div class="field-inline" id="row-copies">
+            <label for="opt-copies">Copias por cada elemento</label>
+            <input type="number" id="opt-copies" min="1" max="50" step="1" value="1" />
+          </div>
+        </section>
+
+        <!-- 3. Estilo de letra -->
+        <section class="card" id="card-style">
+          <h2>3. Estilo de letra</h2>
+
+          <div class="field">
+            <label for="opt-font">Tipografía</label>
+            <select id="opt-font">
+              <option value="'Anton', Impact, sans-serif">Anton / Impact (Gruesa cartel)</option>
+              <option value="'Bebas Neue', Impact, sans-serif">Bebas Neue (Alta y moderna)</option>
+              <option value="'Montserrat', Arial Black, sans-serif">Montserrat Black (Geométrica)</option>
+              <option value="'Oswald', sans-serif">Oswald (Condensada)</option>
+              <option value="'Fredoka', Comic Sans MS, cursive">Fredoka (Redondeada / Juvenil)</option>
+              <option value="'Playfair Display', Georgia, serif">Playfair Display (Elegante Serif)</option>
+              <option value="Arial Black, Gadget, sans-serif">Arial Black (Sistema)</option>
+              <option value="Georgia, serif">Georgia (Sistema Serif)</option>
+            </select>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="opt-weight">Grosor</label>
+              <select id="opt-weight">
+                <option value="700" selected>Negrita (Bold)</option>
+                <option value="900">Extra Negra</option>
+                <option value="500">Normal / Media</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="opt-italic">Inclinación</label>
+              <select id="opt-italic">
+                <option value="normal" selected>Recta</option>
+                <option value="italic">Cursiva</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Acabado del molde</label>
+            <div class="segmented" role="group" aria-label="Acabado">
+              <button type="button" class="seg-btn active" data-fill="outline">
+                Solo contorno
+              </button>
+              <button type="button" class="seg-btn" data-fill="dashed">
+                Punteado
+              </button>
+              <button type="button" class="seg-btn" data-fill="solid">
+                Relleno sólido
+              </button>
+            </div>
+          </div>
+
+          <div class="field-grid" id="stroke-controls">
+            <div class="field">
+              <label for="opt-stroke-mm">Grosor línea (mm)</label>
+              <input type="number" id="opt-stroke-mm" min="0.3" max="8" step="0.2" value="1.2" />
+            </div>
+            <div class="field">
+              <label for="opt-color">Color de trazo/relleno</label>
+              <input type="color" id="opt-color" value="#1e293b" />
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Papel e Impresión -->
+        <section class="card">
+          <h2>4. Papel y División de hojas</h2>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="opt-paper">Tamaño de hoja</label>
+              <select id="opt-paper">
+                <option value="A4" selected>A4 (21 × 29.7 cm)</option>
+                <option value="LETTER">Carta (21.6 × 27.9 cm)</option>
+                <option value="LEGAL">Oficio (21.6 × 35.6 cm)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="opt-orientation">Orientación</label>
+              <select id="opt-orientation">
+                <option value="portrait" selected>Vertical</option>
+                <option value="landscape">Horizontal</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="opt-margin-mm">Margen seguro (mm)</label>
+              <input type="number" id="opt-margin-mm" min="0" max="30" step="1" value="10" />
+            </div>
+            <div class="field">
+              <label for="opt-overlap-mm">Solape unión (mm)</label>
+              <input type="number" id="opt-overlap-mm" min="0" max="25" step="1" value="5" />
+            </div>
+          </div>
+
+          <div class="checkbox-stack">
+            <label class="checkbox-label">
+              <input type="checkbox" id="opt-guides" checked />
+              <span>Mostrar marcas de corte y borde de pegado</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="opt-labels" checked />
+              <span>Etiqueta guía en cada hoja (ej. Letra A · 1/2)</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="opt-skip-blank" checked />
+              <span>Omitir hojas en blanco automáticamente</span>
+            </label>
+          </div>
+        </section>
+      </div>
+
+      <footer class="sidebar-footer">
+        <button type="button" id="btn-print" class="btn-primary">
+          🖨️ Imprimir / Guardar PDF
+        </button>
+      </footer>
+    </aside>
+
+    <!-- Área de previsualización -->
+    <main class="workspace">
+      <div class="toolbar no-print">
+        <div class="view-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-view="sheets">
+            Vista por Hojas (<span id="tab-pages-count">0</span>)
+          </button>
+          <button type="button" class="tab-btn" data-view="assembled">
+            Vista Armada (Tamaño real proporcional)
+          </button>
+        </div>
+
+        <div class="toolbar-actions">
+          <span class="badge-info" id="blank-info" hidden></span>
+          <label class="zoom-control">
+            <span>Zoom</span>
+            <input type="range" id="opt-zoom" min="25" max="120" value="55" />
+            <span id="zoom-val">55%</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Vista 1: Hojas individuales (también es la que se imprime) -->
+      <section id="view-sheets" class="preview-canvas sheets-grid" aria-live="polite"></section>
+
+      <!-- Vista 2: Previsualización armada (solo pantalla) -->
+      <section id="view-assembled" class="preview-canvas assembled-view no-print" hidden></section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

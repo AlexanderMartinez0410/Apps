@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audio Escrito — Algoritmo Acústico Kaldi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Motor C++ Kaldi compilado a WebAssembly -->
+  <script src="https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- BARRA LATERAL -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="vercel-triangle">
+            <svg viewBox="0 0 76 65" height="18" width="20">
+              <path d="M37.5274 0L75.0548 65H0L37.5274 0Z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">Audio Escrito</h1>
+            <span class="brand-subtitle">Algorítmico • Wasm</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-actions">
+        <button class="btn btn-primary btn-block" id="btnNewTranscription">
+          Nueva Transcripción
+        </button>
+      </div>
+
+      <!-- BOTÓN PARA DESCARGAR EL .BAT DIRECTAMENTE -->
+      <div style="padding: 0 16px 8px;">
+        <a href="iniciar-local.bat" download="iniciar-audio-escrito.bat" class="btn btn-secondary btn-block btn-sm" style="text-decoration: none;">
+          Descargar iniciar.bat
+        </a>
+      </div>
+
+      <div class="sidebar-search">
+        <input type="text" id="historySearchInput" placeholder="Buscar en biblioteca..." />
+      </div>
+
+      <div class="sidebar-section-label">Biblioteca</div>
+      <div class="history-list" id="historyList"></div>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-ghost btn-sm" id="btnThemeToggle" title="Cambiar tema">
+          <span id="themeLabel">Tema</span>
+        </button>
+        <span class="local-badge">Kaldi Wasm • Sin IA</span>
+      </div>
+    </aside>
+
+    <!-- ÁREA PRINCIPAL -->
+    <main class="main-content">
+      <!-- VISTA SUBIR ARCHIVO -->
+      <section class="view-section" id="uploadView">
+        <div class="upload-container">
+          <div class="upload-hero">
+            <h2>Transcriptor Algorítmico de Reuniones</h2>
+            <p>100% basado en procesamiento digital de señales (DSP) y Modelos de Markov de la librería Kaldi en WebAssembly. Funciona en silencio total sin reproducir audio en tus altavoces.</p>
+          </div>
+
+          <!-- Banner Informativo -->
+          <div class="api-key-box" style="margin-bottom: 16px;">
+            <div style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.6;">
+              <strong style="color: var(--text-primary);">Modo 100% Algorítmico (Sin IA):</strong>
+              La primera vez se cargará el diccionario fonético en español en la memoria de tu navegador (~40 MB). Luego queda guardado y funciona de forma instantánea y offline.
+            </div>
+          </div>
+
+          <!-- Zona Drag & Drop -->
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="fileInput" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.opus,.webm,.mp4,.mkv,.mov" hidden />
+            <h3 id="dropzoneTitle">Arrastra tu archivo aquí</h3>
+            <p class="dropzone-sub" id="dropzoneSub">o haz clic para seleccionar de tu equipo</p>
+            <div class="supported-formats">
+              <span class="format-pill">WAV, MP3, M4A, OGG, WEBM</span>
+              <span class="format-pill">MP4, WEBM, MOV, MKV</span>
+            </div>
+          </div>
+
+          <!-- Archivo seleccionado -->
+          <div class="selected-file-bar hidden" id="selectedFileBar">
+            <div class="file-info">
+              <div class="file-name" id="selectedFileName">archivo.mp3</div>
+              <div class="file-size" id="selectedFileSize">0 MB</div>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btnClearFile">Cambiar</button>
+          </div>
+
+          <!-- Opciones -->
+          <div class="options-grid">
+            <div class="form-group">
+              <label for="languageSelect">Diccionario Fonético</label>
+              <select id="languageSelect" class="form-select">
+                <option value="es" selected>Español (Modelo Vosk / Kaldi Small)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="speedModeSelect">Modo de Procesamiento</label>
+              <select id="speedModeSelect" class="form-select">
+                <option value="fast">Rápido (multinúcleo + omite silencios)</option>
+                <option value="balanced" selected>Equilibrado (2 núcleos + omite silencios)</option>
+                <option value="precise">Preciso (1 núcleo, audio continuo completo)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="submit-row">
+            <button class="btn btn-primary btn-lg" id="btnStartTranscribe" disabled>
+              Transcribir con Kaldi (Silencioso en Memoria)
+            </button>
+          </div>
+
+          <!-- Progreso -->
+          <div class="progress-card hidden" id="progressCard">
+            <div class="progress-header">
+              <div class="progress-title-wrap">
+                <span class="spinner"></span>
+                <strong id="progressStatusTitle">Decodificando señal de audio en memoria...</strong>
+              </div>
+              <span class="progress-pct" id="progressPct">0%</span>
+            </div>
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" id="progressBarFill" style="width: 0%"></div>
+            </div>
+            <p class="progress-message" id="progressMessage">Procesando muestras PCM con WebAssembly...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA LECTOR -->
+      <section class="view-section hidden" id="readerView">
+        <header class="reader-header">
+          <div class="reader-title-block">
+            <div class="title-edit-row">
+              <h2 class="doc-title" id="docTitle" contenteditable="true" spellcheck="false" title="Haz clic para editar">Reunión</h2>
+            </div>
+            <div class="doc-meta-badges">
+              <span class="meta-badge" id="metaLanguage">Español</span>
+              <span class="meta-badge" id="metaDuration">00:00</span>
+              <span class="meta-badge" id="metaWords">0 palabras</span>
+              <span class="meta-badge" id="metaReadingTime">~1 min</span>
+            </div>
+          </div>
+
+          <!-- Exportar -->
+          <div class="export-toolbar">
+            <label class="timestamp-check">
+              <input type="checkbox" id="chkExportTimestamps" checked />
+              <span>Timestamps</span>
+            </label>
+            <div class="export-buttons">
+              <button class="btn btn-outline btn-sm" id="btnExportTxt">TXT</button>
+              <button class="btn btn-outline btn-sm" id="btnExportSrt">SRT</button>
+              <button class="btn btn-outline btn-sm" id="btnExportDoc">Word</button>
+              <button class="btn btn-outline btn-sm" id="btnExportPdf">PDF</button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Sub-barra -->
+        <div class="reader-Subbar">
+          <div class="view-tabs" role="tablist">
+            <button class="tab-btn active" data-tab="paragraphs">Lectura</button>
+            <button class="tab-btn" data-tab="segments">Fragmentos</button>
+            <button class="tab-btn" data-tab="summary">Resumen</button>
+          </div>
+
+          <div class="reader-tools">
+            <div class="search-in-text">
+              <input type="text" id="transcriptSearchInput" placeholder="Buscar..." />
+              <span class="search-count hidden" id="searchCountBadge">0</span>
+            </div>
+            <div class="font-controls">
+              <button class="btn btn-ghost btn-xs" id="btnFontDec">A-</button>
+              <button class="btn btn-ghost btn-xs" id="btnFontInc">A+</button>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btnCopyAll">Copiar</button>
+          </div>
+        </div>
+
+        <!-- Cuerpo del Lector -->
+        <div class="reader-body" id="readerBody">
+          <div class="tab-pane active" id="tabParagraphs">
+            <article class="reading-paper" id="paragraphsContainer"></article>
+          </div>
+
+          <div class="tab-pane hidden" id="tabSegments">
+            <div class="segments-toolbar">
+              <span>Marcas de tiempo exactas:</span>
+              <button class="btn btn-primary btn-sm hidden" id="btnSaveSegmentEdits">Guardar</button>
+            </div>
+            <div class="segments-list" id="segmentsContainer"></div>
+          </div>
+
+          <div class="tab-pane hidden" id="tabSummary">
+            <div class="summary-grid">
+              <div class="summary-card full-width">
+                <div class="card-header-row">
+                  <h3>Resumen Ejecutivo</h3>
+                  <button class="btn btn-ghost btn-xs" id="btnCopySummary">Copiar</button>
+                </div>
+                <p class="summary-paragraph" id="summaryText"></p>
+              </div>
+
+              <div class="summary-card">
+                <h3>Puntos Clave</h3>
+                <p class="card-sub">Intervenciones principales detectadas.</p>
+                <ul class="keypoints-list" id="keyPointsList"></ul>
+              </div>
+
+              <div class="summary-card">
+                <h3>Términos Frecuentes</h3>
+                <div class="keywords-cloud" id="keywordsCloud"></div>
+
+                <div id="questionsBlock" class="mt-20 hidden">
+                  <h3>Preguntas</h3>
+                  <ul class="keypoints-list" id="questionsList"></ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

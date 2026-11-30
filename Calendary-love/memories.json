@@ -1,0 +1,68 @@
+[
+    {
+        "title": "Nuestro primer mensaje en BOO",
+        "date": "2024-05-03",
+        "description": "Un mensaje que cambió todo. Recuerdo cómo casi grité cuando vi que una chica tan linda me escribió jajaja, fue el inicio de nuestra historia.",
+        "image": "memories/Primer-mensaje.png"
+    },
+    {
+        "title": "Nuestro primer encuentro",
+        "date": "2025-02-26",
+        "description": "¿Quién diría que un desfile sería nuestra primera oportunidad de vernos en persona? Te veías tan hermosa que me olvidé tomar fotos LOL.",
+        "image": "memories/Primer-encuentro.jpeg"
+    },
+    {
+        "title": "Nuestra primera cita",
+        "date": "2025-05-03",
+        "description": "Nunca olvidaré ese ramen jajaja, fue un día hermoso donde al fin pude decirte lo que sentía y fue mutuo.",
+        "image": "memories/Primera-cita.jpg"
+    },
+    {
+        "title": "Nuestro primer mes",
+        "date": "2025-06-03",
+        "description": "Ese detalle tan lindo que me diste me ganó emocionalmente, gracias por ese regalo tan hermoso.",
+        "image": "memories/Primer-mes.jpeg"
+    },
+    {
+        "title": "Tu graduación",
+        "date": "2025-09-11",
+        "description": "Me sentí tan orgulloso de ti ese día. Te veías hermosa y me di cuenta lo afortunado que soy de tenerte.",
+        "image": "memories/Tu_Graduacion.jpg"
+    },
+    {
+        "title": "El teleférico",
+        "date": "2025-08-11",
+        "description": "Esos sándwiches estaban muy ricos, debemos intentar prepararlos otra vez cuando salimos juntos.",
+        "image": "memories/El teleferico.jpeg"
+    },
+    {
+        "title": "Una cita en el parque",
+        "date": "2025-XX-XX",
+        "description": "Originalmente nunca disfruté caminar sin objetivo, pero contigo se volvió una actividad divertida.",
+        "image": "memories/Cita Parque.jpeg"
+    },
+    {
+        "title": "Un par de anillos",
+        "date": "2025-12-13",
+        "description": "Se me hacían muy lindos los anillos, no sabes lo feliz que te veías al elegir uno a juego.",
+        "image": "memories/anillos.jpeg"
+    },
+    {
+        "title": "Soy una maceta",
+        "date": "2026-01-11",
+        "description": "Me encantó jugar colocándome plantas en la cabeza jajaja, me divertí mucho ese día.",
+        "image": "memories/maceta.jpeg"
+    },
+    {
+        "title": "Nos vemos como una pareja de los 80",
+        "date": "2026-01-18",
+        "description": "Ese vestido te queda tan hermoso jajaja, nos veíamos como una pareja del pasado pero qué bonito.",
+        "image": "memories/pareja 80.jpeg"
+    },
+    {
+        "title": "Nuestro primer San Valentín juntos",
+        "date": "2026-02-14",
+        "description": "Si lo hice bien este es el día que ves esto. ¿Te parece si me ayudas a expandir nuestras memorias?",
+        "image": "memories/day.jpg"
+    }
+]
