@@ -1,78 +1,31 @@
-# Finanzas — Registro de Ingresos y Egresos
+# Sistema Dinero — PWA de Finanzas Personales
 
-## Qué es y cuál es su función
+PWA **Offline-First** mobile-first para registrar ingresos/egresos en menos de 1 minuto, visualizar métricas reales (disponible real descontando compromisos fijos y fondos en custodia intocables), gestionar deudas/abonos y sincronizar todo con Google Sheets vía Google Apps Script.
 
-Es una aplicación web minimalista para registrar ingresos y egresos cotidianos desde el celular o la computadora.
+## Estructura del Proyecto
 
-* **Funciona con o sin internet:** Si no tienes conexión, guarda los registros en la memoria local de tu dispositivo (`localStorage`).
-* **Sincronización automática con Google Sheets:** Cuando tienes internet, envía todos los movimientos pendientes a tu hoja de cálculo de Google Drive.
+- `index.html`: PWA completa con 3 vistas (**Registrar**, **Resumen**, **Configuración**).
+- `backend/google_apps_script.js`: Backend sin servidor para el Google Sheet `Control_Finanzas_Respuestas` (`1cFubMxZI8JoXQsk19ofT3-UKElFOdgDbAR9MBg9gH_A`).
+- `manifest.json` / `sw.js` / `icon-*.png`: Soporte instalable en pantalla de inicio y caché offline.
 
----
+## Arquitectura de Hojas en Google Sheets
 
-## Qué es la "URL del Webhook (Google Apps Script)" y cómo conseguirla
+El script crea e inicializa automáticamente 3 hojas:
 
-La **URL del Webhook** es el enlace que conecta esta aplicación con tu hoja de cálculo de **Google Sheets** para que cada registro se guarde automáticamente como una nueva fila.
+1. **`Movimientos` (Libro Diario)**: `ID | Fecha/Hora | Tipo | Medio | Monto ($) | Categoría | Detalle | Creado ISO`
+2. **`Configuracion`**: `Clave | Valor JSON | Actualizado` (categorías, medios, saldos iniciales `Efectivo`/`Banco`, ingresos fijos, gastos fijos, fondos en custodia)
+3. **`Deudas`**: `ID | Tipo | Persona / Concepto | Capital ($) | Interés (%) | Interés ($) | Total con Interés ($) | Meses Totales | Meses Pagados | Meses Restantes | Cuota Mensual ($) | Abonado ($) | Saldo Pendiente ($) | Prioridad / Límite | Estado | Detalle | Actualizado`
 
-Solo necesitas configurarla una vez siguiendo estos pasos:
+> **Seguridad de tarjetas físicas**: Los datos de tarjetas físicas (número, vencimiento, CVV/PIN, fechas de corte/pago) se almacenan **únicamente en el `localStorage` del dispositivo** (`sistema_dinero_local_cards`) y nunca se envían a Google Sheets ni a respaldos JSON.
 
-### Paso 1: Crear la hoja y pegar el código
-1. Abre [Google Sheets](https://sheets.new) y crea una hoja de cálculo en blanco.
-2. En el menú superior, entra en **Extensiones** > **Apps Script**.
-3. Borra el código que aparece por defecto en el editor.
-4. Copia todo el contenido del archivo [`backend/google_apps_script.js`](./backend/google_apps_script.js) y pégalo en el editor de Apps Script.
-5. Presiona **`Ctrl + S`** para guardar.
+## Despliegue del Webhook (`/exec`)
 
-### Paso 2: Generar la URL del Webhook
-1. Arriba a la derecha, haz clic en **Implementar** > **Nueva implementación**.
-2. Junto a *"Selecciona el tipo"*, haz clic en el engranaje y elige **Aplicación web**.
-3. Configura estas dos opciones:
-   * **Ejecutar como:** `Yo`
-   * **Quién tiene acceso:** **`Cualquier persona`** *(Requerido para que la aplicación pueda enviar los registros)*.
-4. Haz clic en **Implementar**.
-
-### Paso 3: Autorizar permisos de tu cuenta
-1. Haz clic en **Autorizar acceso** y selecciona tu cuenta de Google.
-2. En la pantalla *"Google hasn't verified this app"* (*Google no ha verificado esta aplicación*):
-   * Haz clic abajo a la izquierda en **`Advanced`** (*Configuración avanzada*).
-   * Haz clic en **`Go to Proyecto (unsafe)`** (*Ir a Proyecto*).
-   * Haz clic en **`Allow`** (*Permitir*).
-3. Copia la **URL de la aplicación web** que termina en **`/exec`**.
-
----
-
-## Cómo hacer que funcione
-
-1. Abre la aplicación y haz clic en el botón **Ajustes** (arriba a la derecha).
-2. Pega la URL que termina en `/exec` dentro del campo **URL del Webhook (Google Apps Script)** y pulsa **Guardar URL**.
-3. Para registrar un movimiento sigue el orden en pantalla:
-   1. Selecciona si es **Egreso** o **Ingreso**.
-   2. Selecciona el medio: **Efectivo** o **Banco**.
-   3. Escribe la **Cantidad**.
-   4. Elige la **Categoría**.
-   5. Si necesitas añadir una nota, marca la casilla **Agregar detalle** y escríbela.
-   6. Pulsa **Guardar**.
-
----
-
-## Cómo ejecutarla
-
-* **En tu PC:**
-  Ejecuta en la terminal dentro de esta carpeta:
-  ```bash
-  npx --yes serve -l 8080 .
-  ```
-  Abre `http://localhost:8080` en tu navegador.
-
-* **En tu celular (GitHub Pages):**
-  Sube este repositorio a GitHub, activa **Settings > Pages** sobre la rama `master` (o `main`), abre el enlace en tu teléfono y pega tu URL del Webhook en **Ajustes**.
-
----
-
-## Licencia y Uso Personal
-
-Este proyecto fue desarrollado con fines de **uso personal y aprendizaje**.
-
-* **Uso personal:** Está diseñado para la gestión privada de finanzas cotidianas de forma individual.
-* **Sin garantías:** El código se proporciona *"tal cual"*, sin garantías de ningún tipo.
-* **Privacidad:** Ningún dato financiero se almacena en este repositorio; la información viaja directamente desde tu navegador (`localStorage`) hacia tu propia hoja de Google Sheets mediante tu URL personal de Webhook.
-* **Derechos de uso:** Puedes clonar, adaptar o usar este proyecto para tu propio control personal o estudio, pero no está destinado para su comercialización ni distribución como servicio a terceros.
+1. Inicia sesión en Google con `alkut202@gmail.com`.
+2. Abre el Google Sheet `Control_Finanzas_Respuestas` (`https://docs.google.com/spreadsheets/d/1cFubMxZI8JoXQsk19ofT3-UKElFOdgDbAR9MBg9gH_A`).
+3. Ve a **Extensiones > Apps Script**.
+4. Reemplaza el contenido con `backend/google_apps_script.js` y guarda.
+5. Haz clic en **Implementar > Nueva implementación** (o **Administrar implementaciones** si actualizas una existente):
+   - Tipo: **Aplicación web**
+   - Ejecutar como: **Yo** (`alkut202@gmail.com`)
+   - Quién tiene acceso: **Cualquier persona**
+6. Copia la URL `/exec` y pégala en la pestaña **Configuración** de la PWA.
