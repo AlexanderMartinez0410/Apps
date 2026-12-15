@@ -50,7 +50,11 @@ const HEADERS = {
     'Prioridad / Límite',
     'Estado',
     'Detalle',
-    'Actualizado'
+    'Actualizado',
+    'Método Préstamo',
+    'Devuelve Dinero',
+    'Método Cobro',
+    'Detalle Cobro'
   ]
 };
 
@@ -69,6 +73,7 @@ const DEFAULT_CONFIG = {
       'Ayuda',
       'Social',
       'Compras',
+      'Prestar dinero',
       'Varios'
     ],
     Ingreso: [
@@ -420,6 +425,10 @@ function handleUpsertDebt(debtInput) {
   const estado = saldoPendiente <= 0.005 ? 'Pagado' : 'Pendiente';
   const detalle = debtInput.detalle ? String(debtInput.detalle).trim() : '';
   const updatedIso = new Date().toISOString();
+  const metodoPrestamo = debtInput.metodoPrestamo ? String(debtInput.metodoPrestamo).trim() : '';
+  const devuelveDinero = debtInput.devuelveDinero === 'No' ? 'No' : 'Sí';
+  const metodoCobro = debtInput.metodoCobro ? String(debtInput.metodoCobro).trim() : '';
+  const detalleCobro = debtInput.detalleCobro ? String(debtInput.detalleCobro).trim() : '';
 
   const rowValues = [
     debtId,
@@ -438,7 +447,11 @@ function handleUpsertDebt(debtInput) {
     prioridad,
     estado,
     detalle,
-    updatedIso
+    updatedIso,
+    metodoPrestamo,
+    devuelveDinero,
+    metodoCobro,
+    detalleCobro
   ];
 
   const rowIndex = findRowIndexById(sheet, debtId);
@@ -493,6 +506,9 @@ function handlePayDebt(payload) {
     : Math.min(debt.mesesTotales, debt.mesesPagados + mesesAbonados);
   const newMesesRestantes = Math.max(0, debt.mesesTotales - newMesesPagados);
   const updatedIso = new Date().toISOString();
+  const metodoCobro = payload.metodoCobro ? String(payload.metodoCobro).trim() : normalizeMethod(payload.metodo);
+  const detalleCobroInput = payload.detalleCobro ? String(payload.detalleCobro).trim() : (payload.note ? String(payload.note).trim() : '');
+  const detalleCobro = detalleCobroInput || debt.detalleCobro || '';
 
   const updatedRow = [
     debt.id,
@@ -511,22 +527,26 @@ function handlePayDebt(payload) {
     debt.prioridad,
     newEstado,
     debt.detalle,
-    updatedIso
+    updatedIso,
+    debt.metodoPrestamo || '',
+    debt.devuelveDinero || 'Sí',
+    metodoCobro,
+    detalleCobro
   ];
   sheet.getRange(rowIndex, 1, 1, HEADERS.DEBTS.length).setValues([updatedRow]);
   formatDebtNumericColumns(sheet, rowIndex, 1);
 
-  if (payload.recordMovement) {
+  if (payload.recordMovement && metodoCobro !== 'Otro / No dinero') {
     const isReceivable = debt.tipo === 'Por Cobrar';
     const txPayload = {
       id: payload.movementId || generateId('abono'),
       timestamp: updatedIso,
       tipoBase: isReceivable ? 'Ingreso' : 'Egreso',
-      metodo: normalizeMethod(payload.metodo),
+      metodo: normalizeMethod(metodoCobro),
       monto: amount,
       categoria: isReceivable ? 'Cobro préstamo' : 'Deuda',
       detalle:
-        (payload.note ? String(payload.note).trim() + ' · ' : '') +
+        (detalleCobro ? detalleCobro + ' · ' : '') +
         (isReceivable ? 'Cobro a ' : 'Abono a ') +
         debt.persona
     };
@@ -539,6 +559,8 @@ function handlePayDebt(payload) {
   debt.mesesRestantes = newMesesRestantes;
   debt.estado = newEstado;
   debt.updatedAt = updatedIso;
+  debt.metodoCobro = metodoCobro;
+  debt.detalleCobro = detalleCobro;
 
   return createJsonResponse({
     status: 'ok',
@@ -914,6 +936,14 @@ function getOrCreateSheet(sheetName, headerList) {
     headerRange.setBackground('#18181b');
     headerRange.setFontColor('#fafafa');
     sheet.setFrozenRows(1);
+  } else if (sheet.getLastColumn() < headerList.length) {
+    const startCol = sheet.getLastColumn() + 1;
+    const missing = headerList.slice(startCol - 1);
+    const missingRange = sheet.getRange(1, startCol, 1, missing.length);
+    missingRange.setValues([missing]);
+    missingRange.setFontWeight('bold');
+    missingRange.setBackground('#18181b');
+    missingRange.setFontColor('#fafafa');
   }
   return sheet;
 }
@@ -986,7 +1016,11 @@ function rowToDebtObject(row) {
     prioridad: String(row[13] || 'Normal').trim(),
     estado: String(row[14] || 'Pendiente').trim(),
     detalle: String(row[15] || '').trim(),
-    updatedAt: row[16] ? String(row[16]) : ''
+    updatedAt: row[16] ? String(row[16]) : '',
+    metodoPrestamo: row[17] ? String(row[17]).trim() : '',
+    devuelveDinero: row[18] === 'No' ? 'No' : 'Sí',
+    metodoCobro: row[19] ? String(row[19]).trim() : '',
+    detalleCobro: row[20] ? String(row[20]).trim() : ''
   };
 }
 

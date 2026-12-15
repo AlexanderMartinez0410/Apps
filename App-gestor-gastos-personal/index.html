@@ -1384,6 +1384,27 @@
               </button>
             </div>
 
+            <div id="loan-wizard-fields" class="hidden" style="width:100%; border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px; background:var(--surface-muted); display:flex; flex-direction:column; gap:8px;">
+              <div class="field-group" style="margin:0;">
+                <label class="field-label" for="loan-person-input">¿A quién prestas? (obligatorio)</label>
+                <input id="loan-person-input" type="text" class="text-input" placeholder="Nombre de la persona..." maxlength="50" autocomplete="off" />
+              </div>
+              <div class="stats-grid" style="gap:8px;">
+                <div class="field-group" style="margin:0;">
+                  <span class="field-label">¿Devuelve con dinero?</span>
+                  <div class="segmented-control">
+                    <button type="button" class="segment-btn active" data-loan-returns="Sí">Sí (dinero)</button>
+                    <button type="button" class="segment-btn" data-loan-returns="No">No (otro)</button>
+                  </div>
+                </div>
+                <div class="field-group" style="margin:0;">
+                  <label class="field-label" for="loan-interest-input">Interés (%)</label>
+                  <input id="loan-interest-input" type="number" step="0.1" min="0" class="text-input" value="0" />
+                </div>
+              </div>
+              <div id="loan-wizard-preview" class="help-text" style="margin:0;"></div>
+            </div>
+
             <div class="detail-toggle-row">
               <button id="detail-toggle-btn" type="button" class="detail-toggle-btn" aria-expanded="false" aria-label="Agregar detalle o nota" title="Agregar detalle o nota">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1490,21 +1511,38 @@
         <div id="category-bars-list" class="cat-bar-list"></div>
       </div>
 
-      <!-- Deudas por cobrar y por pagar -->
+      <!-- Apartado: Préstamos otorgados -->
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Deudas pendientes</span>
-          <button id="open-new-debt-btn" type="button" class="btn-sm solid">+ Nueva deuda</button>
+          <span class="card-title">Préstamos otorgados</span>
+          <button id="open-new-loan-btn" type="button" class="btn-sm solid">+ Nuevo préstamo</button>
         </div>
         <div class="stats-grid">
           <div class="stat-box">
-            <span class="stat-label">Por cobrar</span>
+            <span class="stat-label">Por cobrar (dinero)</span>
             <span id="metric-cobrar" class="stat-val val-ok">$0.00</span>
           </div>
           <div class="stat-box">
-            <span class="stat-label">Por pagar</span>
-            <span id="metric-pagar" class="stat-val val-warn">$0.00</span>
+            <span class="stat-label">Pendientes / Cobrados</span>
+            <span id="metric-loans-count" class="stat-val">0 / 0</span>
           </div>
+        </div>
+        <div class="segmented-control" style="margin-bottom:8px;">
+          <button type="button" class="segment-btn active" data-loan-filter="Pendiente">Pendientes</button>
+          <button type="button" class="segment-btn" data-loan-filter="Pagado">Cobrados</button>
+        </div>
+        <div id="loans-list" class="item-list"></div>
+      </div>
+
+      <!-- Deudas por pagar -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Deudas por pagar</span>
+          <button id="open-new-debt-btn" type="button" class="btn-sm solid">+ Nueva deuda</button>
+        </div>
+        <div class="stat-box" style="margin-bottom:8px;">
+          <span class="stat-label">Por pagar</span>
+          <span id="metric-pagar" class="stat-val val-warn">$0.00</span>
         </div>
         <div id="debts-list" class="item-list"></div>
       </div>
@@ -1739,13 +1777,26 @@
         </div>
       </div>
       <div id="debt-preview-text" class="help-text"></div>
+      <div class="stats-grid">
+        <div class="field-group">
+          <label class="field-label" for="debt-method">Método con que se prestó</label>
+          <select id="debt-method" class="select-input"></select>
+        </div>
+        <div class="field-group">
+          <span class="field-label">¿Devuelve con dinero?</span>
+          <div class="segmented-control">
+            <button type="button" class="segment-btn active" data-debt-returns="Sí">Sí</button>
+            <button type="button" class="segment-btn" data-debt-returns="No">No</button>
+          </div>
+        </div>
+      </div>
       <div class="field-group">
         <label class="field-label" for="debt-prioridad">Prioridad / Fecha límite</label>
         <input id="debt-prioridad" type="text" class="text-input" placeholder="Ej. Alta, Mensual, Quincena" maxlength="30" />
       </div>
       <div class="field-group">
-        <label class="field-label" for="debt-detalle">Detalle</label>
-        <input id="debt-detalle" type="text" class="text-input" placeholder="Observación opcional" maxlength="80" />
+        <label id="debt-detalle-label" class="field-label" for="debt-detalle">Detalle (obligatorio en préstamos)</label>
+        <input id="debt-detalle" type="text" class="text-input" placeholder="Motivo, acuerdo o cómo se prestó" maxlength="100" />
       </div>
       <button id="save-debt-btn" type="button" class="submit-btn">Guardar deuda</button>
     </div>
@@ -1762,7 +1813,10 @@
       <div class="stats-grid">
         <div class="field-group">
           <label class="field-label" for="pay-amount">Monto ($)</label>
-          <input id="pay-amount" type="number" step="0.01" class="text-input" placeholder="0.00" />
+          <div style="display:flex; gap:6px;">
+            <input id="pay-amount" type="number" step="0.01" class="text-input" placeholder="0.00" />
+            <button id="pay-full-btn" type="button" class="btn-sm" title="Cobro / pago total">Total</button>
+          </div>
         </div>
         <div class="field-group">
           <label class="field-label" for="pay-months">Cuotas/meses</label>
@@ -1770,8 +1824,12 @@
         </div>
       </div>
       <div class="field-group">
-        <label class="field-label" for="pay-method">Medio</label>
+        <label class="field-label" for="pay-method">Cómo se cobró / pagó</label>
         <select id="pay-method" class="select-input"></select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="pay-detail">Detalle obligatorio (cómo se cobró / pagó)</label>
+        <input id="pay-detail" type="text" class="text-input" placeholder="Ej. Transfirió al banco, pagó en efectivo completo..." maxlength="100" />
       </div>
       <label class="checkbox-label">
         <input id="pay-record-tx" type="checkbox" class="checkbox-input" checked />
@@ -1825,7 +1883,7 @@
 
       const DEFAULT_CONFIG = {
         categories: {
-          Egreso: ['Alimentación', 'Transporte', 'Estudio', 'Hogar', 'Salud', 'Deuda', 'Ayuda', 'Social', 'Compras', 'Varios'],
+          Egreso: ['Alimentación', 'Transporte', 'Estudio', 'Hogar', 'Salud', 'Deuda', 'Ayuda', 'Social', 'Compras', 'Prestar dinero', 'Varios'],
           Ingreso: ['Sueldo / Trabajo', 'Cobro préstamo', 'Ventas', 'Regalo', 'Otro']
         },
         methods: ['Efectivo', 'Banco'],
@@ -1872,6 +1930,7 @@
         'Ayuda': 'hand-helping',
         'Social': 'users',
         'Compras': 'shopping-bag',
+        'Prestar dinero': 'hand-helping',
         'Varios': 'package',
         'Sueldo / Trabajo': 'briefcase',
         'Cobro préstamo': 'banknote',
@@ -1912,6 +1971,9 @@
       let wizardStep = '1';
       let cfgCatType = 'Egreso';
       let newDebtType = 'Por Cobrar';
+      let newDebtReturnsMoney = 'Sí';
+      let loanReturnsMoney = 'Sí';
+      let loanFilterStatus = 'Pendiente';
       let editingDebtId = null;
       let activePayDebtId = null;
       let isSyncing = false;
@@ -1973,8 +2035,14 @@
           const raw = localStorage.getItem(STORAGE_KEYS.CONFIG);
           if (!raw) return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
           const parsed = JSON.parse(raw);
+          const cats = parsed.categories || JSON.parse(JSON.stringify(DEFAULT_CONFIG.categories));
+          if (Array.isArray(cats.Egreso) && !cats.Egreso.includes('Prestar dinero')) {
+            const varIdx = cats.Egreso.indexOf('Varios');
+            if (varIdx >= 0) cats.Egreso.splice(varIdx, 0, 'Prestar dinero');
+            else cats.Egreso.push('Prestar dinero');
+          }
           return {
-            categories: parsed.categories || JSON.parse(JSON.stringify(DEFAULT_CONFIG.categories)),
+            categories: cats,
             methods: Array.isArray(parsed.methods) && parsed.methods.length ? parsed.methods : ['Efectivo', 'Banco'],
             initialBalances: parsed.initialBalances && typeof parsed.initialBalances === 'object'
               ? parsed.initialBalances
@@ -2134,6 +2202,33 @@
           dot.classList.toggle('active', idx === activeIndex);
           dot.classList.toggle('done', idx < activeIndex);
         });
+
+        if (wizardStep === '4') {
+          const isLoanFlow = currentType === 'Egreso' && selectedCategory === 'Prestar dinero';
+          const loanBox = document.getElementById('loan-wizard-fields');
+          loanBox.classList.toggle('hidden', !isLoanFlow);
+          if (isLoanFlow) {
+            detailContainer.classList.remove('hidden');
+            detailToggleBtn.setAttribute('aria-expanded', 'true');
+            noteInput.placeholder = 'Detalle obligatorio (motivo, acuerdo, fecha límite...)';
+            updateLoanWizardPreview();
+          } else {
+            noteInput.placeholder = 'Detalle o nota (ej. Almuerzo, Uber...)';
+          }
+        }
+      }
+
+      function updateLoanWizardPreview() {
+        const cap = parseFloat(amountInput.value) || 0;
+        const intPct = parseFloat(document.getElementById('loan-interest-input').value) || 0;
+        const total = round2(cap * (1 + Math.max(0, intPct) / 100));
+        const previewEl = document.getElementById('loan-wizard-preview');
+        if (!previewEl) return;
+        if (loanReturnsMoney === 'No') {
+          previewEl.textContent = cap > 0 ? `Prestado: ${fmtMoney(cap)} · Devolución sin dinero (acuerdo en detalle)` : 'Se registrará sin devolución en dinero';
+        } else {
+          previewEl.textContent = cap > 0 ? `Total a cobrar: ${fmtMoney(total)} (interés ${intPct}%)` : '';
+        }
       }
 
       function goBackWizardStep() {
@@ -2278,15 +2373,32 @@
           return;
         }
 
+        const isLoanFlow = currentType === 'Egreso' && selectedCategory === 'Prestar dinero';
+        const loanPerson = isLoanFlow ? document.getElementById('loan-person-input').value.trim() : '';
+        const loanInterest = isLoanFlow ? Math.max(0, parseFloat(document.getElementById('loan-interest-input').value) || 0) : 0;
+
         let detailText = detailContainer.classList.contains('hidden') ? '' : noteInput.value.trim();
+        if (isLoanFlow) {
+          if (!loanPerson) return showToast('Ingresa a quién prestas el dinero');
+          if (!detailText) {
+            detailContainer.classList.remove('hidden');
+            noteInput.focus();
+            return showToast('El detalle es obligatorio al prestar dinero');
+          }
+        }
+
+        let metodoPrestamoLabel = currentMethod;
         if (selectedCardId) {
           const cardObj = localCards.find((c) => c.id === selectedCardId);
           if (cardObj) {
             const last4 = cardObj.number ? String(cardObj.number).slice(-4) : '';
             const tag = `[${cardObj.alias}${last4 ? ' •••• ' + last4 : ''}]`;
+            metodoPrestamoLabel = `${currentMethod} ${tag}`;
             detailText = detailText ? `${tag} ${detailText}` : tag;
           }
         }
+
+        const txDetail = isLoanFlow ? `Préstamo a ${loanPerson} · ${detailText}` : detailText;
 
         const tx = {
           id: generateId('tx'),
@@ -2296,12 +2408,50 @@
           tipo: `${currentType} (${currentMethod})`,
           monto: round2(numericAmount),
           categoria: selectedCategory,
-          detalle: detailText
+          detalle: txDetail
         };
 
         const queue = getQueue();
         queue.push(tx);
         saveQueue(queue);
+
+        if (isLoanFlow) {
+          const capital = round2(numericAmount);
+          const totalOriginal = loanReturnsMoney === 'No' ? capital : round2(capital * (1 + loanInterest / 100));
+          const montoInteres = loanReturnsMoney === 'No' ? 0 : round2(Math.max(0, totalOriginal - capital));
+          const loanDebt = {
+            id: generateId('debt'),
+            tipo: 'Por Cobrar',
+            persona: loanPerson,
+            capital,
+            interes: loanReturnsMoney === 'No' ? 0 : round2(loanInterest),
+            montoInteres,
+            totalOriginal,
+            mesesTotales: 1,
+            mesesPagados: 0,
+            mesesRestantes: 1,
+            cuotaMensual: totalOriginal,
+            abonado: 0,
+            saldoPendiente: totalOriginal,
+            prioridad: 'Normal',
+            estado: 'Pendiente',
+            detalle: detailText,
+            metodoPrestamo: metodoPrestamoLabel,
+            devuelveDinero: loanReturnsMoney,
+            metodoCobro: '',
+            detalleCobro: ''
+          };
+          snapshot.debts = snapshot.debts || [];
+          snapshot.debts.unshift(loanDebt);
+          saveSnapshot(snapshot);
+          if (getWebhookUrl() && navigator.onLine) {
+            apiPost({ action: 'upsert_debt', debt: loanDebt }).catch(() => {});
+          }
+          document.getElementById('loan-person-input').value = '';
+          document.getElementById('loan-interest-input').value = '0';
+          loanReturnsMoney = 'Sí';
+          document.querySelectorAll('[data-loan-returns]').forEach((b) => b.classList.toggle('active', b.dataset.loanReturns === 'Sí'));
+        }
 
         financeForm.classList.remove('form-success');
         void financeForm.offsetWidth;
@@ -2580,60 +2730,89 @@
 
       function renderDebtsSection() {
         const debts = snapshot.debts || [];
-        const pendingDebts = debts.filter((d) => d.estado !== 'Pagado' && d.saldoPendiente > 0);
-        const totalCobrar = pendingDebts.filter((d) => d.tipo === 'Por Cobrar').reduce((s, d) => s + d.saldoPendiente, 0);
-        const totalPagar = pendingDebts.filter((d) => d.tipo === 'Por Pagar').reduce((s, d) => s + d.saldoPendiente, 0);
+        const allLoans = debts.filter((d) => d.tipo === 'Por Cobrar');
+        const pendingLoans = allLoans.filter((d) => d.estado !== 'Pagado' && d.saldoPendiente > 0);
+        const paidLoans = allLoans.filter((d) => d.estado === 'Pagado' || d.saldoPendiente <= 0);
+        const totalCobrar = pendingLoans
+          .filter((d) => d.devuelveDinero !== 'No')
+          .reduce((s, d) => s + d.saldoPendiente, 0);
+
+        const pendingPayables = debts.filter((d) => d.tipo === 'Por Pagar' && d.estado !== 'Pagado' && d.saldoPendiente > 0);
+        const totalPagar = pendingPayables.reduce((s, d) => s + d.saldoPendiente, 0);
 
         document.getElementById('metric-cobrar').textContent = fmtMoney(totalCobrar);
+        document.getElementById('metric-loans-count').textContent = `${pendingLoans.length} / ${paidLoans.length}`;
         document.getElementById('metric-pagar').textContent = fmtMoney(totalPagar);
+
+        const loansList = document.getElementById('loans-list');
+        loansList.innerHTML = '';
+        const visibleLoans = loanFilterStatus === 'Pagado' ? paidLoans : pendingLoans;
+        if (visibleLoans.length === 0) {
+          loansList.innerHTML = `<div class="empty-text">${loanFilterStatus === 'Pagado' ? 'No hay préstamos cobrados aún.' : 'No hay préstamos pendientes.'}</div>`;
+        } else {
+          visibleLoans.forEach((d) => {
+            loansList.appendChild(buildDebtRow(d, true));
+          });
+        }
 
         const list = document.getElementById('debts-list');
         list.innerHTML = '';
-        if (pendingDebts.length === 0) {
-          list.innerHTML = '<div class="empty-text">No hay deudas pendientes.</div>';
+        if (pendingPayables.length === 0) {
+          list.innerHTML = '<div class="empty-text">No hay deudas por pagar.</div>';
           return;
         }
-
-        pendingDebts.forEach((d) => {
-          const row = document.createElement('div');
-          row.className = 'list-row';
-          row.style.flexDirection = 'column';
-          row.style.alignItems = 'stretch';
-          const isCobrar = d.tipo === 'Por Cobrar';
-          const mesesTot = Math.max(1, Number(d.mesesTotales) || 1);
-          const mesesPag = Math.min(mesesTot, Math.max(0, Number(d.mesesPagados) || 0));
-          const mesesRest = Math.max(0, Number(d.mesesRestantes !== undefined ? d.mesesRestantes : mesesTot - mesesPag));
-          const cuota = Number(d.cuotaMensual) || round2(d.totalOriginal / mesesTot);
-          const interesPct = Number(d.interes) || 0;
-          const montoInt = Number(d.montoInteres !== undefined ? d.montoInteres : round2(d.totalOriginal - d.capital));
-          const pctPagado = d.totalOriginal > 0 ? Math.min(100, Math.round((d.abonado / d.totalOriginal) * 100)) : 0;
-
-          row.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <div class="list-row-left">
-                <span class="list-row-title">${escapeHtml(d.persona)}</span>
-                <span class="list-row-sub">
-                  <span class="badge ${isCobrar ? 'badge-ok' : 'badge-warn'}">${escapeHtml(d.tipo)}</span>
-                  ${d.prioridad ? ' · ' + escapeHtml(d.prioridad) : ''}
-                </span>
-              </div>
-              <div class="list-row-right">
-                <span class="amount-tag ${isCobrar ? 'val-ok' : 'val-danger'}">${fmtMoney(d.saldoPendiente)}</span>
-                <button type="button" class="btn-sm" data-edit-id="${escapeHtml(d.id)}" aria-label="Editar deuda" title="Editar deuda">${lucideIcon('pencil', 13)}</button>
-                <button type="button" class="btn-sm solid" data-pay-id="${escapeHtml(d.id)}">Abonar</button>
-              </div>
-            </div>
-            <div class="list-row-sub" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:2px;">
-              <span>${lucideIcon('clock', 12, 'lucide-inline')} Faltan <strong>${mesesRest}</strong> de ${mesesTot} meses</span>
-              <span>· Cuota: <strong>${fmtMoney(cuota)}/mes</strong></span>
-              <span>· Interés: <strong>${interesPct}%</strong> (${fmtMoney(montoInt)})</span>
-            </div>
-            <div class="debt-progress-track"><div class="debt-progress-fill" style="width:${pctPagado}%"></div></div>
-          `;
-          row.querySelector('[data-pay-id]').addEventListener('click', () => openPayModal(d));
-          row.querySelector('[data-edit-id]').addEventListener('click', () => openDebtModal(d));
-          list.appendChild(row);
+        pendingPayables.forEach((d) => {
+          list.appendChild(buildDebtRow(d, false));
         });
+      }
+
+      function buildDebtRow(d, isLoan) {
+        const row = document.createElement('div');
+        row.className = 'list-row';
+        row.style.flexDirection = 'column';
+        row.style.alignItems = 'stretch';
+        const isCobrar = d.tipo === 'Por Cobrar';
+        const isPaid = d.estado === 'Pagado' || d.saldoPendiente <= 0;
+        const mesesTot = Math.max(1, Number(d.mesesTotales) || 1);
+        const mesesPag = Math.min(mesesTot, Math.max(0, Number(d.mesesPagados) || 0));
+        const mesesRest = Math.max(0, Number(d.mesesRestantes !== undefined ? d.mesesRestantes : mesesTot - mesesPag));
+        const cuota = Number(d.cuotaMensual) || round2(d.totalOriginal / mesesTot);
+        const interesPct = Number(d.interes) || 0;
+        const montoInt = Number(d.montoInteres !== undefined ? d.montoInteres : round2(d.totalOriginal - d.capital));
+        const pctPagado = d.totalOriginal > 0 ? Math.min(100, Math.round((d.abonado / d.totalOriginal) * 100)) : 0;
+        const returnsMoney = d.devuelveDinero !== 'No';
+
+        row.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div class="list-row-left">
+              <span class="list-row-title">${escapeHtml(d.persona)}</span>
+              <span class="list-row-sub">
+                ${isLoan
+                  ? `<span class="badge ${isPaid ? 'badge-ok' : (returnsMoney ? 'badge-ok' : 'badge-warn')}">${isPaid ? 'Cobrado' : (returnsMoney ? 'Devuelve dinero' : 'Sin dinero')}</span>`
+                  : `<span class="badge badge-warn">${escapeHtml(d.tipo)}</span>`}
+                ${d.metodoPrestamo ? ' · Prestado vía: <strong>' + escapeHtml(d.metodoPrestamo) + '</strong>' : ''}
+                ${d.prioridad && d.prioridad !== 'Normal' ? ' · ' + escapeHtml(d.prioridad) : ''}
+              </span>
+            </div>
+            <div class="list-row-right">
+              <span class="amount-tag ${isCobrar ? 'val-ok' : 'val-danger'}">${fmtMoney(isPaid ? d.totalOriginal : d.saldoPendiente)}</span>
+              <button type="button" class="btn-sm" data-edit-id="${escapeHtml(d.id)}" aria-label="Editar" title="Editar">${lucideIcon('pencil', 13)}</button>
+              ${!isPaid ? `<button type="button" class="btn-sm solid" data-pay-id="${escapeHtml(d.id)}">${isCobrar ? 'Cobrar' : 'Abonar'}</button>` : ''}
+            </div>
+          </div>
+          <div class="list-row-sub" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:2px;">
+            <span>Capital: <strong>${fmtMoney(d.capital)}</strong></span>
+            <span>· Interés: <strong>${interesPct}%</strong> (${fmtMoney(montoInt)})</span>
+            ${mesesTot > 1 ? `<span>· ${lucideIcon('clock', 12, 'lucide-inline')} ${mesesRest}/${mesesTot}m (${fmtMoney(cuota)}/m)</span>` : ''}
+          </div>
+          ${d.detalle ? `<div class="list-row-sub" style="margin-top:2px;">Detalle: ${escapeHtml(d.detalle)}</div>` : ''}
+          ${isPaid && (d.metodoCobro || d.detalleCobro) ? `<div class="list-row-sub" style="margin-top:2px; color:var(--ok);">Cobrado${d.metodoCobro ? ' vía <strong>' + escapeHtml(d.metodoCobro) + '</strong>' : ''}${d.detalleCobro ? ': ' + escapeHtml(d.detalleCobro) : ''}</div>` : ''}
+          <div class="debt-progress-track"><div class="debt-progress-fill" style="width:${pctPagado}%"></div></div>
+        `;
+        const payBtn = row.querySelector('[data-pay-id]');
+        if (payBtn) payBtn.addEventListener('click', () => openPayModal(d));
+        row.querySelector('[data-edit-id]').addEventListener('click', () => openDebtModal(d));
+        return row;
       }
 
       function buildMovementRow(tx, isPending) {
@@ -2856,11 +3035,31 @@
           cap > 0 ? `Total con interés: ${fmtMoney(total)} · Cuota: ${fmtMoney(cuota)}/mes (${meses}m)` : '';
       }
 
-      function openDebtModal(debt = null) {
+      function openDebtModal(debt = null, forcedType = null) {
         editingDebtId = debt ? debt.id : null;
-        document.getElementById('debt-modal-title').textContent = debt ? 'Editar deuda' : 'Registrar deuda';
-        newDebtType = debt ? debt.tipo : 'Por Cobrar';
+        newDebtType = debt ? debt.tipo : (forcedType || 'Por Cobrar');
+        document.getElementById('debt-modal-title').textContent = debt
+          ? (newDebtType === 'Por Cobrar' ? 'Editar préstamo' : 'Editar deuda')
+          : (newDebtType === 'Por Cobrar' ? 'Registrar préstamo' : 'Registrar deuda');
         document.querySelectorAll('[data-debt-type]').forEach((b) => b.classList.toggle('active', b.dataset.debtType === newDebtType));
+
+        newDebtReturnsMoney = debt && debt.devuelveDinero === 'No' ? 'No' : 'Sí';
+        document.querySelectorAll('[data-debt-returns]').forEach((b) => b.classList.toggle('active', b.dataset.debtReturns === newDebtReturnsMoney));
+
+        const methodSel = document.getElementById('debt-method');
+        methodSel.innerHTML = '';
+        const methods = [...(appConfig.methods || ['Efectivo', 'Banco'])];
+        if (debt && debt.metodoPrestamo && !methods.includes(debt.metodoPrestamo)) {
+          methods.unshift(debt.metodoPrestamo);
+        }
+        methods.forEach((m) => {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = m;
+          methodSel.appendChild(opt);
+        });
+        if (debt && debt.metodoPrestamo) methodSel.value = debt.metodoPrestamo;
+
         document.getElementById('debt-persona').value = debt ? debt.persona : '';
         document.getElementById('debt-capital').value = debt ? debt.capital : '';
         document.getElementById('debt-interes').value = debt ? debt.interes : '0';
@@ -2874,22 +3073,30 @@
 
       function openPayModal(debt) {
         activePayDebtId = debt.id;
+        const isCobrar = debt.tipo === 'Por Cobrar';
         const cuota = Number(debt.cuotaMensual) || debt.saldoPendiente;
         const suggested = Math.min(debt.saldoPendiente, cuota);
-        document.getElementById('pay-modal-title').textContent = `Abonar: ${debt.persona}`;
+        document.getElementById('pay-modal-title').textContent = isCobrar ? `Cobrar préstamo: ${debt.persona}` : `Abonar: ${debt.persona}`;
         document.getElementById('pay-modal-info').textContent =
-          `${debt.tipo} · Pendiente: ${fmtMoney(debt.saldoPendiente)} · Faltan ${debt.mesesRestantes || 1} meses`;
+          `${debt.tipo} · Pendiente: ${fmtMoney(debt.saldoPendiente)}${debt.metodoPrestamo ? ' · Prestado vía ' + debt.metodoPrestamo : ''}`;
         document.getElementById('pay-amount').value = suggested.toFixed(2);
         document.getElementById('pay-months').value = '1';
+        document.getElementById('pay-detail').value = '';
 
         const sel = document.getElementById('pay-method');
         sel.innerHTML = '';
-        (appConfig.methods || ['Efectivo', 'Banco']).forEach((m) => {
+        [...(appConfig.methods || ['Efectivo', 'Banco']), 'Otro / No dinero'].forEach((m) => {
           const opt = document.createElement('option');
           opt.value = m;
           opt.textContent = m;
           sel.appendChild(opt);
         });
+        if (debt.devuelveDinero === 'No') {
+          sel.value = 'Otro / No dinero';
+          document.getElementById('pay-record-tx').checked = false;
+        } else {
+          document.getElementById('pay-record-tx').checked = true;
+        }
         payModal.classList.add('open');
       }
 
@@ -3137,8 +3344,31 @@
         importInput.value = '';
       });
 
+      // Loan wizard helpers
+      document.querySelectorAll('[data-loan-returns]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          loanReturnsMoney = btn.dataset.loanReturns;
+          document.querySelectorAll('[data-loan-returns]').forEach((b) => b.classList.toggle('active', b === btn));
+          updateLoanWizardPreview();
+        });
+      });
+      document.getElementById('loan-interest-input').addEventListener('input', updateLoanWizardPreview);
+      amountInput.addEventListener('input', () => {
+        if (currentType === 'Egreso' && selectedCategory === 'Prestar dinero') updateLoanWizardPreview();
+      });
+
+      // Loans filter
+      document.querySelectorAll('[data-loan-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          loanFilterStatus = btn.dataset.loanFilter;
+          document.querySelectorAll('[data-loan-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+          renderDebtsSection();
+        });
+      });
+
       // Debt modal
-      document.getElementById('open-new-debt-btn').addEventListener('click', () => openDebtModal(null));
+      document.getElementById('open-new-loan-btn').addEventListener('click', () => openDebtModal(null, 'Por Cobrar'));
+      document.getElementById('open-new-debt-btn').addEventListener('click', () => openDebtModal(null, 'Por Pagar'));
       document.getElementById('close-debt-modal').addEventListener('click', () => debtModal.classList.remove('open'));
       ['debt-capital', 'debt-interes', 'debt-meses-totales'].forEach((id) => {
         document.getElementById(id).addEventListener('input', updateDebtPreview);
@@ -3149,6 +3379,12 @@
           document.querySelectorAll('[data-debt-type]').forEach((b) => b.classList.toggle('active', b === btn));
         });
       });
+      document.querySelectorAll('[data-debt-returns]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          newDebtReturnsMoney = btn.dataset.debtReturns;
+          document.querySelectorAll('[data-debt-returns]').forEach((b) => b.classList.toggle('active', b === btn));
+        });
+      });
 
       document.getElementById('save-debt-btn').addEventListener('click', async () => {
         const persona = document.getElementById('debt-persona').value.trim();
@@ -3156,13 +3392,16 @@
         const interes = parseFloat(document.getElementById('debt-interes').value) || 0;
         const mesesTotales = Math.max(1, parseInt(document.getElementById('debt-meses-totales').value, 10) || 1);
         const mesesPagados = Math.min(mesesTotales, Math.max(0, parseInt(document.getElementById('debt-meses-pagados').value, 10) || 0));
+        const metodoPrestamo = document.getElementById('debt-method').value;
         const prioridad = document.getElementById('debt-prioridad').value.trim();
         const detalle = document.getElementById('debt-detalle').value.trim();
 
         if (!persona || isNaN(capital) || capital <= 0) return showToast('Ingresa persona y capital > 0');
+        if (newDebtType === 'Por Cobrar' && !detalle) return showToast('El detalle es obligatorio en préstamos');
 
         const existingDebt = editingDebtId ? snapshot.debts.find((d) => d.id === editingDebtId) : null;
-        const totalOriginal = round2(capital * (1 + interes / 100));
+        const effectiveInteres = newDebtReturnsMoney === 'No' ? 0 : interes;
+        const totalOriginal = round2(capital * (1 + effectiveInteres / 100));
         const montoInteres = round2(Math.max(0, totalOriginal - capital));
         const cuotaMensual = round2(totalOriginal / mesesTotales);
         const abonado = existingDebt ? round2(existingDebt.abonado || 0) : 0;
@@ -3174,7 +3413,7 @@
           tipo: newDebtType,
           persona,
           capital: round2(capital),
-          interes: round2(interes),
+          interes: round2(effectiveInteres),
           montoInteres,
           totalOriginal,
           mesesTotales,
@@ -3185,7 +3424,11 @@
           saldoPendiente,
           prioridad: prioridad || 'Normal',
           estado: saldoPendiente <= 0.005 ? 'Pagado' : 'Pendiente',
-          detalle
+          detalle,
+          metodoPrestamo,
+          devuelveDinero: newDebtReturnsMoney,
+          metodoCobro: existingDebt ? (existingDebt.metodoCobro || '') : '',
+          detalleCobro: existingDebt ? (existingDebt.detalleCobro || '') : ''
         };
 
         try {
@@ -3202,20 +3445,34 @@
           renderResumen();
           debtModal.classList.remove('open');
           editingDebtId = null;
-          showToast('Deuda guardada');
+          showToast(newDebtType === 'Por Cobrar' ? 'Préstamo guardado' : 'Deuda guardada');
         } catch (err) {
-          showToast('Error al guardar deuda: ' + err.message);
+          showToast('Error al guardar: ' + err.message);
         }
       });
 
       // Pay modal
       document.getElementById('close-pay-modal').addEventListener('click', () => payModal.classList.remove('open'));
+      document.getElementById('pay-full-btn').addEventListener('click', () => {
+        const debt = (snapshot.debts || []).find((d) => d.id === activePayDebtId);
+        if (debt) document.getElementById('pay-amount').value = Number(debt.saldoPendiente).toFixed(2);
+      });
+      document.getElementById('pay-method').addEventListener('change', (e) => {
+        if (e.target.value === 'Otro / No dinero') {
+          document.getElementById('pay-record-tx').checked = false;
+        }
+      });
       document.getElementById('confirm-pay-btn').addEventListener('click', async () => {
         const amount = parseFloat(document.getElementById('pay-amount').value);
         const mesesAbonados = Math.max(0, parseInt(document.getElementById('pay-months').value, 10) || 0);
         const metodo = document.getElementById('pay-method').value;
-        const recordMovement = document.getElementById('pay-record-tx').checked;
+        const detalleCobro = document.getElementById('pay-detail').value.trim();
+        const recordMovement = document.getElementById('pay-record-tx').checked && metodo !== 'Otro / No dinero';
         if (!activePayDebtId || isNaN(amount) || amount <= 0) return showToast('Monto inválido');
+        if (!detalleCobro) {
+          document.getElementById('pay-detail').focus();
+          return showToast('El detalle es obligatorio para registrar el cobro/abono');
+        }
 
         try {
           if (getWebhookUrl() && navigator.onLine) {
@@ -3225,17 +3482,20 @@
               amount: round2(amount),
               mesesAbonados,
               metodo,
+              metodoCobro: metodo,
+              detalleCobro,
+              note: detalleCobro,
               recordMovement,
               movementId: generateId('abono')
             });
             payModal.classList.remove('open');
-            showToast('Abono registrado');
+            showToast('Cobro / abono registrado');
             syncQueueAndRefresh(false);
           } else {
-            showToast('Conéctate para registrar abonos en Google Sheets');
+            showToast('Conéctate para registrar cobros en Google Sheets');
           }
         } catch (err) {
-          showToast('Error al abonar: ' + err.message);
+          showToast('Error al registrar: ' + err.message);
         }
       });
 
