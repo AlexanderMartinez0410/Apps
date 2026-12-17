@@ -59,6 +59,7 @@ const HEADERS = {
 };
 
 const PROCESSED_IDS_KEY = 'PROCESSED_TX_IDS';
+const PROCESSED_PAY_IDS_KEY = 'PROCESSED_PAY_IDS';
 const MAX_STORED_IDS = 500;
 
 const DEFAULT_CONFIG = {
@@ -202,7 +203,7 @@ function doGet(e) {
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(10000);
+    lock.waitLock(15000);
 
     if (!e || !e.postData || !e.postData.contents) {
       return createJsonResponse({
@@ -245,6 +246,12 @@ function doPost(e) {
 
       case 'pay_debt':
         return handlePayDebt(rawPayload);
+
+      case 'pay_fixed_expense':
+        return handlePayFixedExpense(rawPayload);
+
+      case 'collect_fixed_income':
+        return handleCollectFixedIncome(rawPayload);
 
       case 'delete_debt':
         return handleDeleteDebt(rawPayload.debtId || rawPayload.id);
@@ -429,6 +436,9 @@ function handleUpsertDebt(debtInput) {
   const devuelveDinero = debtInput.devuelveDinero === 'No' ? 'No' : 'Sí';
   const metodoCobro = debtInput.metodoCobro ? String(debtInput.metodoCobro).trim() : '';
   const detalleCobro = debtInput.detalleCobro ? String(debtInput.detalleCobro).trim() : '';
+  const soloSincronizar = debtInput.soloSincronizar === true || debtInput.soloSincronizar === 'Sí';
+  const recordMovement = Boolean(debtInput.recordMovement) && !soloSincronizar;
+  const movementId = debtInput.movementId ? String(debtInput.movementId).trim() : '';
 
   const rowValues = [
     debtId,
@@ -464,9 +474,29 @@ function handleUpsertDebt(debtInput) {
     formatDebtNumericColumns(sheet, targetRow, 1);
   }
 
+  let movementRecorded = false;
+  if (recordMovement && capital > 0) {
+    const isReceivable = tipo === 'Por Cobrar';
+    const txPayload = {
+      id: movementId || generateId('debt_tx'),
+      timestamp: updatedIso,
+      tipoBase: isReceivable ? 'Egreso' : 'Ingreso',
+      metodo: normalizeMethod(metodoPrestamo || 'Efectivo'),
+      monto: capital,
+      categoria: isReceivable ? 'Prestar dinero' : 'Deuda',
+      detalle:
+        (isReceivable ? 'Préstamo a ' : 'Préstamo recibido de ') +
+        persona +
+        (detalle ? ' · ' + detalle : '')
+    };
+    handleAddMovements([txPayload]);
+    movementRecorded = true;
+  }
+
   return createJsonResponse({
     status: 'ok',
     debt: rowToDebtObject(rowValues),
+    movementRecorded: movementRecorded,
     timestamp: updatedIso
   });
 }
@@ -478,6 +508,9 @@ function handleUpsertDebt(debtInput) {
 function handlePayDebt(payload) {
   const debtId = payload && payload.debtId ? String(payload.debtId).trim() : '';
   const amount = round2(parseNumber(payload && payload.amount));
+  const requestId = payload && (payload.requestId || payload.abonoId || payload.movementId)
+    ? String(payload.requestId || payload.abonoId || payload.movementId).trim()
+    : '';
 
   if (!debtId || amount <= 0) {
     return createJsonResponse({
@@ -492,6 +525,20 @@ function handlePayDebt(payload) {
     return createJsonResponse({
       status: 'error',
       message: 'No se encontró la deuda con ID: ' + debtId
+    });
+  }
+
+  const scriptProps = PropertiesService.getScriptProperties();
+  const processedPayRaw = scriptProps.getProperty(PROCESSED_PAY_IDS_KEY);
+  let processedPayIds = processedPayRaw ? JSON.parse(processedPayRaw) : [];
+
+  if (requestId && processedPayIds.indexOf(requestId) !== -1) {
+    const existingRow = sheet.getRange(rowIndex, 1, 1, HEADERS.DEBTS.length).getValues()[0];
+    return createJsonResponse({
+      status: 'ok',
+      duplicate: true,
+      debt: rowToDebtObject(existingRow),
+      timestamp: new Date().toISOString()
     });
   }
 
@@ -553,6 +600,14 @@ function handlePayDebt(payload) {
     handleAddMovements([txPayload]);
   }
 
+  if (requestId) {
+    processedPayIds.push(requestId);
+    if (processedPayIds.length > MAX_STORED_IDS) {
+      processedPayIds = processedPayIds.slice(processedPayIds.length - MAX_STORED_IDS);
+    }
+    scriptProps.setProperty(PROCESSED_PAY_IDS_KEY, JSON.stringify(processedPayIds));
+  }
+
   debt.abonado = newAbonado;
   debt.saldoPendiente = newSaldo;
   debt.mesesPagados = newMesesPagados;
@@ -566,6 +621,191 @@ function handlePayDebt(payload) {
     status: 'ok',
     debt: debt,
     timestamp: updatedIso
+  });
+}
+
+/**
+ * Registra un abono parcial o total a un gasto fijo de forma idempotente
+ * y genera el movimiento de egreso correspondiente en Movimientos.
+ * @param {Object} payload
+ */
+function handlePayFixedExpense(payload) {
+  const fixedExpenseId = payload && payload.fixedExpenseId ? String(payload.fixedExpenseId).trim() : '';
+  const amount = round2(parseNumber(payload && payload.amount));
+  const metodo = normalizeMethod((payload && payload.metodo) || 'Efectivo');
+  const detalle = payload && payload.detalle ? String(payload.detalle).trim() : '';
+  const categoria = payload && payload.categoria ? String(payload.categoria).trim() : 'Hogar';
+  const abonoId = payload && payload.abonoId ? String(payload.abonoId).trim() : generateId('fe_abono');
+  const movementId = payload && payload.movementId ? String(payload.movementId).trim() : generateId('fe_tx');
+  const timestamp = payload && payload.timestamp ? String(payload.timestamp) : new Date().toISOString();
+  const recordMovement = !payload || payload.recordMovement !== false;
+
+  if (!fixedExpenseId || amount <= 0) {
+    return createJsonResponse({
+      status: 'error',
+      message: 'Se requiere fixedExpenseId válido y monto mayor a 0.'
+    });
+  }
+
+  const config = readConfig();
+  const fixedExpenses = Array.isArray(config.fixedExpenses) ? config.fixedExpenses : [];
+  let targetFe = null;
+  for (let i = 0; i < fixedExpenses.length; i++) {
+    if (fixedExpenses[i] && String(fixedExpenses[i].id) === fixedExpenseId) {
+      targetFe = fixedExpenses[i];
+      break;
+    }
+  }
+
+  if (!targetFe) {
+    return createJsonResponse({
+      status: 'error',
+      message: 'No se encontró el gasto fijo con ID: ' + fixedExpenseId
+    });
+  }
+
+  if (!Array.isArray(targetFe.abonos)) targetFe.abonos = [];
+  targetFe.pagado = round2(Math.max(0, parseNumber(targetFe.pagado)));
+  const totalMonto = round2(parseNumber(targetFe.monto));
+
+  const alreadyExists = targetFe.abonos.some(function (a) {
+    return a && (String(a.id) === abonoId || String(a.txId) === movementId);
+  });
+
+  if (alreadyExists) {
+    return createJsonResponse({
+      status: 'ok',
+      duplicate: true,
+      fixedExpense: targetFe,
+      config: config,
+      timestamp: new Date().toISOString()
+    });
+  }
+
+  targetFe.abonos.push({
+    id: abonoId,
+    fecha: timestamp,
+    monto: amount,
+    metodo: metodo,
+    detalle: detalle,
+    txId: movementId
+  });
+  targetFe.pagado = round2(targetFe.pagado + amount);
+  if (targetFe.pagado >= totalMonto - 0.005) {
+    targetFe.estado = 'Pagado';
+  }
+
+  writeConfig(config);
+
+  if (recordMovement) {
+    const txPayload = {
+      id: movementId,
+      timestamp: timestamp,
+      tipoBase: 'Egreso',
+      metodo: metodo,
+      monto: amount,
+      categoria: categoria,
+      detalle: (targetFe.nombre || 'Gasto fijo') + (detalle ? ' · ' + detalle : '')
+    };
+    handleAddMovements([txPayload]);
+  }
+
+  return createJsonResponse({
+    status: 'ok',
+    duplicate: false,
+    fixedExpense: targetFe,
+    config: config,
+    timestamp: new Date().toISOString()
+  });
+}
+
+/**
+ * Registra el cobro/validación de un ingreso fijo de forma idempotente
+ * y genera el movimiento de ingreso correspondiente en Movimientos.
+ * @param {Object} payload
+ */
+function handleCollectFixedIncome(payload) {
+  const fixedIncomeId = payload && payload.fixedIncomeId ? String(payload.fixedIncomeId).trim() : '';
+  const amount = round2(parseNumber(payload && payload.amount));
+  const metodo = normalizeMethod((payload && payload.metodo) || 'Efectivo');
+  const detalle = payload && payload.detalle ? String(payload.detalle).trim() : '';
+  const categoria = payload && payload.categoria ? String(payload.categoria).trim() : 'Sueldo / Trabajo';
+  const cobroId = payload && payload.cobroId ? String(payload.cobroId).trim() : generateId('fi_cobro');
+  const movementId = payload && payload.movementId ? String(payload.movementId).trim() : generateId('fi_tx');
+  const timestamp = payload && payload.timestamp ? String(payload.timestamp) : new Date().toISOString();
+  const recordMovement = !payload || payload.recordMovement !== false;
+
+  if (!fixedIncomeId || amount <= 0) {
+    return createJsonResponse({
+      status: 'error',
+      message: 'Se requiere fixedIncomeId válido y monto mayor a 0.'
+    });
+  }
+
+  const config = readConfig();
+  const fixedIncomes = Array.isArray(config.fixedIncomes) ? config.fixedIncomes : [];
+  let targetFi = null;
+  for (let i = 0; i < fixedIncomes.length; i++) {
+    if (fixedIncomes[i] && String(fixedIncomes[i].id) === fixedIncomeId) {
+      targetFi = fixedIncomes[i];
+      break;
+    }
+  }
+
+  if (!targetFi) {
+    return createJsonResponse({
+      status: 'error',
+      message: 'No se encontró el ingreso fijo con ID: ' + fixedIncomeId
+    });
+  }
+
+  if (!Array.isArray(targetFi.cobros)) targetFi.cobros = [];
+
+  const alreadyExists = targetFi.cobros.some(function (c) {
+    return c && (String(c.id) === cobroId || String(c.txId) === movementId);
+  });
+
+  if (alreadyExists) {
+    return createJsonResponse({
+      status: 'ok',
+      duplicate: true,
+      fixedIncome: targetFi,
+      config: config,
+      timestamp: new Date().toISOString()
+    });
+  }
+
+  targetFi.cobros.push({
+    id: cobroId,
+    fecha: timestamp,
+    monto: amount,
+    metodo: metodo,
+    detalle: detalle,
+    txId: movementId
+  });
+  targetFi.estado = 'Cobrado';
+
+  writeConfig(config);
+
+  if (recordMovement) {
+    const txPayload = {
+      id: movementId,
+      timestamp: timestamp,
+      tipoBase: 'Ingreso',
+      metodo: metodo,
+      monto: amount,
+      categoria: categoria,
+      detalle: (targetFi.nombre || 'Ingreso fijo') + (detalle ? ' · ' + detalle : '')
+    };
+    handleAddMovements([txPayload]);
+  }
+
+  return createJsonResponse({
+    status: 'ok',
+    duplicate: false,
+    fixedIncome: targetFi,
+    config: config,
+    timestamp: new Date().toISOString()
   });
 }
 
@@ -638,6 +878,9 @@ function handleResetSheets(payload) {
 
     if (name === SHEET_NAMES.MOVEMENTS) {
       PropertiesService.getScriptProperties().deleteProperty(PROCESSED_IDS_KEY);
+    }
+    if (name === SHEET_NAMES.DEBTS) {
+      PropertiesService.getScriptProperties().deleteProperty(PROCESSED_PAY_IDS_KEY);
     }
     if (name === SHEET_NAMES.CONFIG) {
       writeConfig(DEFAULT_CONFIG);
@@ -838,7 +1081,9 @@ function computeMetrics(movements, config, debts) {
   for (let i = 0; i < fixedExpenses.length; i++) {
     const fe = fixedExpenses[i];
     if (fe && fe.activo !== false && fe.estado !== 'Pagado') {
-      compromisosFijosPendientes += parseNumber(fe.monto);
+      const monto = round2(parseNumber(fe.monto));
+      const pagado = round2(Math.max(0, parseNumber(fe.pagado)));
+      compromisosFijosPendientes += Math.max(0, round2(monto - pagado));
     }
   }
 
@@ -864,7 +1109,7 @@ function computeMetrics(movements, config, debts) {
   });
 
   const bancoPropio = round2(bancoTotalEsperado - fondosCustodia);
-  const disponibleReal = round2(efectivoEsperado + bancoPropio + otrosMediosEsperado - compromisosFijosPendientes);
+  const disponibleReal = round2(efectivoEsperado + bancoPropio + otrosMediosEsperado);
 
   return {
     totalIngresos: totalIngresos,

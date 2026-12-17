@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sistema-dinero-pwa-v10';
+const CACHE_NAME = 'sistema-dinero-pwa-v13';
 const APP_SHELL = [
   './',
   './index.html',

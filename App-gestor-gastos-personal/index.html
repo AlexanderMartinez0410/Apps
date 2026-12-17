@@ -1405,6 +1405,11 @@
               <div id="loan-wizard-preview" class="help-text" style="margin:0;"></div>
             </div>
 
+            <div id="fixed-expense-wizard-box" class="hidden" style="width:100%; border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px; background:var(--surface-muted); display:flex; flex-direction:column; gap:6px;">
+              <label class="field-label" for="wizard-fixed-expense-select" style="margin:0;">Abonar a gasto fijo (opcional)</label>
+              <select id="wizard-fixed-expense-select" class="select-input"></select>
+            </div>
+
             <div class="detail-toggle-row">
               <button id="detail-toggle-btn" type="button" class="detail-toggle-btn" aria-expanded="false" aria-label="Agregar detalle o nota" title="Agregar detalle o nota">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1459,8 +1464,8 @@
             <span id="metric-balance" class="hero-sub-val">$0.00</span>
           </div>
           <div>
-            <span class="hero-sub-label">Fijos pend.</span>
-            <span id="metric-fijos" class="hero-sub-val">-$0.00</span>
+            <span class="hero-sub-label">Fijos (info.)</span>
+            <span id="metric-fijos" class="hero-sub-val">$0.00</span>
           </div>
           <div>
             <span class="hero-sub-label">Custodia</span>
@@ -1501,6 +1506,16 @@
             <span id="metric-custodia-banner" class="amount-tag val-warn">$0.00</span>
           </div>
         </div>
+      </div>
+
+      <!-- Validación de Fijos (Ingresos y Gastos) -->
+      <div id="resumen-fixed-card" class="card hidden">
+        <div class="card-header">
+          <span class="card-title">Ingresos y gastos fijos</span>
+        </div>
+        <p class="help-text">Solo afectan tu Disponible Real cuando presionas Cobrar / Validar o Abonar / Validar.</p>
+        <div id="resumen-fixed-incomes-list" class="item-list"></div>
+        <div id="resumen-fixed-expenses-list" class="item-list" style="margin-top:8px;"></div>
       </div>
 
       <!-- Gastos por categoría -->
@@ -1702,7 +1717,7 @@
         <div class="card-header">
           <span class="card-title">Gastos fijos (compromisos)</span>
         </div>
-        <p class="help-text">Los marcados como "Pendiente" se descuentan de tu Disponible Real.</p>
+        <p class="help-text">Indicador informativo. Solo descuentan de tu Disponible Real cuando registras o abonas el pago.</p>
         <div id="cfg-fixed-expenses-list" class="item-list"></div>
         <div class="inline-add-grid">
           <input id="new-fe-name" type="text" class="text-input" placeholder="Concepto" maxlength="40" />
@@ -1777,9 +1792,16 @@
         </div>
       </div>
       <div id="debt-preview-text" class="help-text"></div>
+      <div id="debt-sync-only-group" class="field-group">
+        <span class="field-label">¿Solo sincronizar datos? (no mueve dinero real)</span>
+        <div class="segmented-control">
+          <button type="button" class="segment-btn active" data-debt-sync="No">No</button>
+          <button type="button" class="segment-btn" data-debt-sync="Sí">Sí</button>
+        </div>
+      </div>
       <div class="stats-grid">
-        <div class="field-group">
-          <label class="field-label" for="debt-method">Método con que se prestó</label>
+        <div id="debt-method-group" class="field-group">
+          <label id="debt-method-label" class="field-label" for="debt-method">Medio de donde sale el dinero</label>
           <select id="debt-method" class="select-input"></select>
         </div>
         <div class="field-group">
@@ -1839,6 +1861,57 @@
     </div>
   </div>
 
+  <!-- Modal: Abonar Gasto Fijo -->
+  <div id="fixed-pay-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="card-header">
+        <span id="fixed-pay-modal-title" class="card-title">Abonar gasto fijo</span>
+        <button id="close-fixed-pay-modal" type="button" class="btn-sm">Cerrar</button>
+      </div>
+      <div id="fixed-pay-modal-info" class="help-text"></div>
+      <div class="field-group">
+        <label class="field-label" for="fixed-pay-amount">Monto a abonar ($)</label>
+        <div class="inline-add">
+          <input id="fixed-pay-amount" type="number" step="0.01" class="text-input" />
+          <button id="fixed-pay-full-btn" type="button" class="btn-sm">Restante</button>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="fixed-pay-method">Medio de pago</label>
+        <select id="fixed-pay-method" class="select-input"></select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="fixed-pay-detail">Detalle obligatorio</label>
+        <input id="fixed-pay-detail" type="text" class="text-input" placeholder="Ej. Servicios básicos, agua, luz..." maxlength="100" />
+      </div>
+      <button id="confirm-fixed-pay-btn" type="button" class="submit-btn">Confirmar abono</button>
+    </div>
+  </div>
+
+  <!-- Modal: Cobrar / Validar Ingreso Fijo -->
+  <div id="fixed-collect-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="card-header">
+        <span id="fixed-collect-modal-title" class="card-title">Cobrar ingreso fijo</span>
+        <button id="close-fixed-collect-modal" type="button" class="btn-sm">Cerrar</button>
+      </div>
+      <div id="fixed-collect-modal-info" class="help-text"></div>
+      <div class="field-group">
+        <label class="field-label" for="fixed-collect-amount">Monto recibido ($)</label>
+        <input id="fixed-collect-amount" type="number" step="0.01" class="text-input" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="fixed-collect-method">Medio donde ingresó</label>
+        <select id="fixed-collect-method" class="select-input"></select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="fixed-collect-detail">Detalle opcional</label>
+        <input id="fixed-collect-detail" type="text" class="text-input" placeholder="Ej. Pago quincenal, transferencia..." maxlength="100" />
+      </div>
+      <button id="confirm-fixed-collect-btn" type="button" class="submit-btn">Confirmar cobro</button>
+    </div>
+  </div>
+
   <!-- Modal: Reset Seguro -->
   <div id="reset-modal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-box">
@@ -1877,6 +1950,8 @@
         WEBHOOK_URL: 'sistema_dinero_webhook_url',
         OFFLINE_QUEUE: 'sistema_dinero_offline_queue',
         CONFIG: 'sistema_dinero_config',
+        CONFIG_DIRTY: 'sistema_dinero_config_dirty',
+        CONFIG_REV: 'sistema_dinero_config_rev',
         SNAPSHOT: 'sistema_dinero_snapshot',
         CARDS: 'sistema_dinero_local_cards'
       };
@@ -1972,11 +2047,27 @@
       let cfgCatType = 'Egreso';
       let newDebtType = 'Por Cobrar';
       let newDebtReturnsMoney = 'Sí';
+      let newDebtSyncOnly = 'No';
       let loanReturnsMoney = 'Sí';
       let loanFilterStatus = 'Pendiente';
       let editingDebtId = null;
       let activePayDebtId = null;
+      let activeFixedPayId = null;
+      let activeFixedCollectId = null;
       let isSyncing = false;
+      let isSubmittingTx = false;
+      let isSavingDebt = false;
+      let isPayingDebt = false;
+      let isPayingFixed = false;
+      let isCollectingFixed = false;
+      let pendingDebtId = null;
+      let pendingDebtMovementId = null;
+      let pendingPayRequestId = null;
+      let pendingPayMovementId = null;
+      let pendingFixedPayAbonoId = null;
+      let pendingFixedPayMovementId = null;
+      let pendingFixedCollectCobroId = null;
+      let pendingFixedCollectMovementId = null;
       let lastGeneratedId = 0;
       let toastTimer = null;
 
@@ -2024,6 +2115,8 @@
       // Modals
       const debtModal = document.getElementById('debt-modal');
       const payModal = document.getElementById('pay-modal');
+      const fixedPayModal = document.getElementById('fixed-pay-modal');
+      const fixedCollectModal = document.getElementById('fixed-collect-modal');
       const resetModal = document.getElementById('reset-modal');
 
       // =====================================================================
@@ -2047,13 +2140,43 @@
             initialBalances: parsed.initialBalances && typeof parsed.initialBalances === 'object'
               ? parsed.initialBalances
               : { Efectivo: 0, Banco: 0 },
-            fixedIncomes: Array.isArray(parsed.fixedIncomes) ? parsed.fixedIncomes : [],
-            fixedExpenses: Array.isArray(parsed.fixedExpenses) ? parsed.fixedExpenses : [],
+            fixedIncomes: Array.isArray(parsed.fixedIncomes) ? parsed.fixedIncomes.map(normalizeFixedIncome) : [],
+            fixedExpenses: Array.isArray(parsed.fixedExpenses) ? parsed.fixedExpenses.map(normalizeFixedExpense) : [],
             custodyFunds: Array.isArray(parsed.custodyFunds) ? parsed.custodyFunds : []
           };
         } catch {
           return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
         }
+      }
+
+      function normalizeFixedIncome(fi) {
+        const monto = round2(Number(fi && fi.monto) || 0);
+        const cobros = Array.isArray(fi && fi.cobros) ? fi.cobros : [];
+        const estado = (fi && fi.estado === 'Cobrado') ? 'Cobrado' : 'Pendiente';
+        return {
+          id: (fi && fi.id) || generateId('fi'),
+          nombre: (fi && fi.nombre) || 'Ingreso fijo',
+          monto,
+          estado,
+          activo: !fi || fi.activo !== false,
+          cobros
+        };
+      }
+
+      function normalizeFixedExpense(fe) {
+        const monto = round2(Number(fe && fe.monto) || 0);
+        const pagado = round2(Math.max(0, Number(fe && fe.pagado) || 0));
+        const abonos = Array.isArray(fe && fe.abonos) ? fe.abonos : [];
+        const estado = (fe && fe.estado === 'Pagado') || (monto > 0 && pagado >= monto - 0.005) ? 'Pagado' : 'Pendiente';
+        return {
+          id: (fe && fe.id) || generateId('fe'),
+          nombre: (fe && fe.nombre) || 'Gasto fijo',
+          monto,
+          pagado,
+          estado,
+          activo: !fe || fe.activo !== false,
+          abonos
+        };
       }
 
       function loadLocalCards() {
@@ -2072,8 +2195,51 @@
       }
 
       function saveConfigLocal(nextCfg) {
+        if (nextCfg && Array.isArray(nextCfg.fixedIncomes)) {
+          nextCfg.fixedIncomes = nextCfg.fixedIncomes.map(normalizeFixedIncome);
+        }
+        if (nextCfg && Array.isArray(nextCfg.fixedExpenses)) {
+          nextCfg.fixedExpenses = nextCfg.fixedExpenses.map(normalizeFixedExpense);
+        }
         appConfig = nextCfg;
         localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(appConfig));
+      }
+
+      function getConfigRev() {
+        return parseInt(localStorage.getItem(STORAGE_KEYS.CONFIG_REV) || '0', 10) || 0;
+      }
+
+      function isConfigDirty() {
+        return localStorage.getItem(STORAGE_KEYS.CONFIG_DIRTY) === '1';
+      }
+
+      function markConfigDirty() {
+        const nextRev = getConfigRev() + 1;
+        localStorage.setItem(STORAGE_KEYS.CONFIG_REV, String(nextRev));
+        localStorage.setItem(STORAGE_KEYS.CONFIG_DIRTY, '1');
+        return nextRev;
+      }
+
+      function clearConfigDirtyIfRev(rev) {
+        if (getConfigRev() === rev) {
+          localStorage.removeItem(STORAGE_KEYS.CONFIG_DIRTY);
+        }
+      }
+
+      async function persistConfigChange() {
+        saveConfigLocal(appConfig);
+        const rev = markConfigDirty();
+        if (!getWebhookUrl() || !navigator.onLine) {
+          return { synced: false, offline: true };
+        }
+        try {
+          await apiPost({ action: 'save_config', config: appConfig });
+          clearConfigDirtyIfRev(rev);
+          return { synced: true };
+        } catch (err) {
+          console.warn('[ConfigSync]', err);
+          return { synced: false, error: err };
+        }
       }
 
       function loadSnapshot() {
@@ -2214,6 +2380,28 @@
             updateLoanWizardPreview();
           } else {
             noteInput.placeholder = 'Detalle o nota (ej. Almuerzo, Uber...)';
+          }
+
+          const feBox = document.getElementById('fixed-expense-wizard-box');
+          const feSelect = document.getElementById('wizard-fixed-expense-select');
+          if (feBox && feSelect) {
+            const pendingFes = (appConfig.fixedExpenses || [])
+              .map(normalizeFixedExpense)
+              .filter((fe) => fe.activo !== false && fe.estado !== 'Pagado' && round2(fe.monto - fe.pagado) > 0);
+            if (currentType === 'Egreso' && !isLoanFlow && pendingFes.length > 0) {
+              feSelect.innerHTML = '<option value="">-- Ninguno (egreso normal) --</option>';
+              pendingFes.forEach((fe) => {
+                const rest = Math.max(0, round2(fe.monto - fe.pagado));
+                const opt = document.createElement('option');
+                opt.value = fe.id;
+                opt.textContent = `${fe.nombre} · Resta ${fmtMoney(rest)}`;
+                feSelect.appendChild(opt);
+              });
+              feBox.classList.remove('hidden');
+            } else {
+              feSelect.innerHTML = '';
+              feBox.classList.add('hidden');
+            }
           }
         }
       }
@@ -2360,6 +2548,7 @@
 
       function handleRegisterTransaction(e) {
         e.preventDefault();
+        if (isSubmittingTx) return;
         if (!currentType || !currentMethod) {
           return showToast('Elige tipo y medio primero');
         }
@@ -2387,94 +2576,132 @@
           }
         }
 
-        let metodoPrestamoLabel = currentMethod;
-        if (selectedCardId) {
-          const cardObj = localCards.find((c) => c.id === selectedCardId);
-          if (cardObj) {
-            const last4 = cardObj.number ? String(cardObj.number).slice(-4) : '';
-            const tag = `[${cardObj.alias}${last4 ? ' •••• ' + last4 : ''}]`;
-            metodoPrestamoLabel = `${currentMethod} ${tag}`;
-            detailText = detailText ? `${tag} ${detailText}` : tag;
+        isSubmittingTx = true;
+        submitBtn.disabled = true;
+        try {
+          let metodoPrestamoLabel = currentMethod;
+          if (selectedCardId) {
+            const cardObj = localCards.find((c) => c.id === selectedCardId);
+            if (cardObj) {
+              const last4 = cardObj.number ? String(cardObj.number).slice(-4) : '';
+              const tag = `[${cardObj.alias}${last4 ? ' •••• ' + last4 : ''}]`;
+              metodoPrestamoLabel = `${currentMethod} ${tag}`;
+              detailText = detailText ? `${tag} ${detailText}` : tag;
+            }
           }
-        }
 
-        const txDetail = isLoanFlow ? `Préstamo a ${loanPerson} · ${detailText}` : detailText;
+          const txDetail = isLoanFlow ? `Préstamo a ${loanPerson} · ${detailText}` : detailText;
 
-        const tx = {
-          id: generateId('tx'),
-          timestamp: new Date().toISOString(),
-          tipoBase: currentType,
-          metodo: currentMethod,
-          tipo: `${currentType} (${currentMethod})`,
-          monto: round2(numericAmount),
-          categoria: selectedCategory,
-          detalle: txDetail
-        };
+          const selectedFixedId = (currentType === 'Egreso' && !isLoanFlow && document.getElementById('wizard-fixed-expense-select'))
+            ? document.getElementById('wizard-fixed-expense-select').value
+            : '';
 
-        const queue = getQueue();
-        queue.push(tx);
-        saveQueue(queue);
-
-        if (isLoanFlow) {
-          const capital = round2(numericAmount);
-          const totalOriginal = loanReturnsMoney === 'No' ? capital : round2(capital * (1 + loanInterest / 100));
-          const montoInteres = loanReturnsMoney === 'No' ? 0 : round2(Math.max(0, totalOriginal - capital));
-          const loanDebt = {
-            id: generateId('debt'),
-            tipo: 'Por Cobrar',
-            persona: loanPerson,
-            capital,
-            interes: loanReturnsMoney === 'No' ? 0 : round2(loanInterest),
-            montoInteres,
-            totalOriginal,
-            mesesTotales: 1,
-            mesesPagados: 0,
-            mesesRestantes: 1,
-            cuotaMensual: totalOriginal,
-            abonado: 0,
-            saldoPendiente: totalOriginal,
-            prioridad: 'Normal',
-            estado: 'Pendiente',
-            detalle: detailText,
-            metodoPrestamo: metodoPrestamoLabel,
-            devuelveDinero: loanReturnsMoney,
-            metodoCobro: '',
-            detalleCobro: ''
+          const tx = {
+            id: generateId('tx'),
+            timestamp: new Date().toISOString(),
+            tipoBase: currentType,
+            metodo: currentMethod,
+            tipo: `${currentType} (${currentMethod})`,
+            monto: round2(numericAmount),
+            categoria: selectedCategory,
+            detalle: txDetail
           };
-          snapshot.debts = snapshot.debts || [];
-          snapshot.debts.unshift(loanDebt);
-          saveSnapshot(snapshot);
-          if (getWebhookUrl() && navigator.onLine) {
-            apiPost({ action: 'upsert_debt', debt: loanDebt }).catch(() => {});
+
+          if (selectedFixedId) {
+            const feIdx = (appConfig.fixedExpenses || []).findIndex((f) => f.id === selectedFixedId);
+            if (feIdx >= 0) {
+              const fe = normalizeFixedExpense(appConfig.fixedExpenses[feIdx]);
+              const abonoId = generateId('fe_abono');
+              fe.abonos.push({
+                id: abonoId,
+                fecha: tx.timestamp,
+                monto: tx.monto,
+                metodo: tx.metodo,
+                detalle: tx.detalle || 'Abono desde Registrar',
+                txId: tx.id
+              });
+              fe.pagado = round2(fe.pagado + tx.monto);
+              if (fe.pagado >= fe.monto - 0.005) fe.estado = 'Pagado';
+              appConfig.fixedExpenses[feIdx] = fe;
+              saveConfigLocal(appConfig);
+              tx.detalle = tx.detalle ? `${fe.nombre} · ${tx.detalle}` : fe.nombre;
+              tx._fixedExpenseAbono = {
+                fixedExpenseId: fe.id,
+                abonoId,
+                detalle: detailText || 'Abono desde Registrar',
+                categoria: selectedCategory
+              };
+            }
           }
-          document.getElementById('loan-person-input').value = '';
-          document.getElementById('loan-interest-input').value = '0';
-          loanReturnsMoney = 'Sí';
-          document.querySelectorAll('[data-loan-returns]').forEach((b) => b.classList.toggle('active', b.dataset.loanReturns === 'Sí'));
-        }
 
-        financeForm.classList.remove('form-success');
-        void financeForm.offsetWidth;
-        financeForm.classList.add('form-success');
+          const queue = getQueue();
+          queue.push(tx);
+          saveQueue(queue);
 
-        amountInput.value = '';
-        noteInput.value = '';
-        detailContainer.classList.add('hidden');
-        detailToggleBtn.setAttribute('aria-expanded', 'false');
-        currentMethod = null;
-        selectedCardId = null;
-        setOperationType(null);
-        amountInput.blur();
+          if (isLoanFlow) {
+            const capital = round2(numericAmount);
+            const totalOriginal = loanReturnsMoney === 'No' ? capital : round2(capital * (1 + loanInterest / 100));
+            const montoInteres = loanReturnsMoney === 'No' ? 0 : round2(Math.max(0, totalOriginal - capital));
+            const loanDebt = {
+              id: generateId('debt'),
+              tipo: 'Por Cobrar',
+              persona: loanPerson,
+              capital,
+              interes: loanReturnsMoney === 'No' ? 0 : round2(loanInterest),
+              montoInteres,
+              totalOriginal,
+              mesesTotales: 1,
+              mesesPagados: 0,
+              mesesRestantes: 1,
+              cuotaMensual: totalOriginal,
+              abonado: 0,
+              saldoPendiente: totalOriginal,
+              prioridad: 'Normal',
+              estado: 'Pendiente',
+              detalle: detailText,
+              metodoPrestamo: metodoPrestamoLabel,
+              devuelveDinero: loanReturnsMoney,
+              metodoCobro: '',
+              detalleCobro: ''
+            };
+            snapshot.debts = snapshot.debts || [];
+            snapshot.debts.unshift(loanDebt);
+            saveSnapshot(snapshot);
+            if (getWebhookUrl() && navigator.onLine) {
+              apiPost({ action: 'upsert_debt', debt: loanDebt }).catch(() => {});
+            }
+            document.getElementById('loan-person-input').value = '';
+            document.getElementById('loan-interest-input').value = '0';
+            loanReturnsMoney = 'Sí';
+            document.querySelectorAll('[data-loan-returns]').forEach((b) => b.classList.toggle('active', b.dataset.loanReturns === 'Sí'));
+          }
 
-        if (!getWebhookUrl()) {
-          showToast('Guardado local (configura URL en Configuración)');
-          return;
-        }
-        if (navigator.onLine) {
-          showToast('Guardado — sincronizando...');
-          syncQueueAndRefresh(false);
-        } else {
-          showToast('Guardado en cola offline');
+          financeForm.classList.remove('form-success');
+          void financeForm.offsetWidth;
+          financeForm.classList.add('form-success');
+
+          amountInput.value = '';
+          noteInput.value = '';
+          detailContainer.classList.add('hidden');
+          detailToggleBtn.setAttribute('aria-expanded', 'false');
+          currentMethod = null;
+          selectedCardId = null;
+          setOperationType(null);
+          amountInput.blur();
+
+          if (!getWebhookUrl()) {
+            showToast('Guardado local (configura URL en Configuración)');
+            return;
+          }
+          if (navigator.onLine) {
+            showToast('Guardado — sincronizando...');
+            syncQueueAndRefresh(false);
+          } else {
+            showToast('Guardado en cola offline');
+          }
+        } finally {
+          isSubmittingTx = false;
+          submitBtn.disabled = false;
         }
       }
 
@@ -2482,33 +2709,57 @@
       // SINCRONIZACIÓN Y LECTURA REMOTA
       // =====================================================================
 
-      async function apiPost(payload) {
+      async function apiPost(payload, timeoutMs = 25000) {
         const url = getWebhookUrl();
         if (!url) throw new Error('Sin URL configurada');
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload),
-          redirect: 'follow'
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (json && json.status === 'error') throw new Error(json.message || 'Error en servidor');
-        return json;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+            redirect: 'follow',
+            signal: controller.signal
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          if (json && json.status === 'error') throw new Error(json.message || 'Error en servidor');
+          return json;
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            throw new Error('Tiempo de espera agotado (red lenta)');
+          }
+          throw err;
+        } finally {
+          clearTimeout(timer);
+        }
       }
 
-      async function apiGet(action) {
+      async function apiGet(action, timeoutMs = 25000) {
         const url = getWebhookUrl();
         if (!url) throw new Error('Sin URL configurada');
         const sep = url.includes('?') ? '&' : '?';
-        const res = await fetch(`${url}${sep}action=${encodeURIComponent(action)}`, {
-          method: 'GET',
-          redirect: 'follow'
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (json && json.status === 'error') throw new Error(json.message || 'Error en servidor');
-        return json;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(`${url}${sep}action=${encodeURIComponent(action)}`, {
+            method: 'GET',
+            redirect: 'follow',
+            signal: controller.signal
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          if (json && json.status === 'error') throw new Error(json.message || 'Error en servidor');
+          return json;
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            throw new Error('Tiempo de espera agotado (red lenta)');
+          }
+          throw err;
+        } finally {
+          clearTimeout(timer);
+        }
       }
 
       async function syncQueueAndRefresh(manual = false) {
@@ -2527,16 +2778,64 @@
         updateConnectivityBadge();
 
         try {
+          if (isConfigDirty()) {
+            const revBefore = getConfigRev();
+            await apiPost({ action: 'save_config', config: appConfig });
+            clearConfigDirtyIfRev(revBefore);
+          }
+
           const queue = getQueue();
           if (queue.length > 0) {
-            const batchIds = new Set(queue.map((q) => q.id));
-            await apiPost({ action: 'add_movements', transactions: queue });
-            const remaining = getQueue().filter((item) => !batchIds.has(item.id));
+            const normalTxs = queue.filter((item) => !item._fixedExpenseAbono && !item._fixedIncomeCobro);
+            const fixedAbonoTxs = queue.filter((item) => Boolean(item._fixedExpenseAbono));
+            const fixedCobroTxs = queue.filter((item) => Boolean(item._fixedIncomeCobro));
+            const syncedIds = new Set();
+
+            if (normalTxs.length > 0) {
+              await apiPost({ action: 'add_movements', transactions: normalTxs });
+              normalTxs.forEach((item) => syncedIds.add(item.id));
+            }
+
+            for (const item of fixedAbonoTxs) {
+              const meta = item._fixedExpenseAbono;
+              await apiPost({
+                action: 'pay_fixed_expense',
+                fixedExpenseId: meta.fixedExpenseId,
+                abonoId: meta.abonoId,
+                movementId: item.id,
+                amount: item.monto,
+                metodo: item.metodo,
+                detalle: meta.detalle,
+                categoria: meta.categoria || 'Hogar',
+                timestamp: item.timestamp,
+                recordMovement: true
+              });
+              syncedIds.add(item.id);
+            }
+
+            for (const item of fixedCobroTxs) {
+              const meta = item._fixedIncomeCobro;
+              await apiPost({
+                action: 'collect_fixed_income',
+                fixedIncomeId: meta.fixedIncomeId,
+                cobroId: meta.cobroId,
+                movementId: item.id,
+                amount: item.monto,
+                metodo: item.metodo,
+                detalle: meta.detalle,
+                categoria: meta.categoria || 'Sueldo / Trabajo',
+                timestamp: item.timestamp,
+                recordMovement: true
+              });
+              syncedIds.add(item.id);
+            }
+
+            const remaining = getQueue().filter((item) => !syncedIds.has(item.id));
             saveQueue(remaining);
           }
 
           const boot = await apiGet('bootstrap');
-          if (boot.config) saveConfigLocal(boot.config);
+          if (boot.config && !isConfigDirty()) saveConfigLocal(boot.config);
           saveSnapshot({
             movements: Array.isArray(boot.movements) ? boot.movements : [],
             debts: Array.isArray(boot.debts) ? boot.debts : []
@@ -2610,7 +2909,11 @@
         const fijosPend = round2(
           (appConfig.fixedExpenses || [])
             .filter((fe) => fe.activo !== false && fe.estado !== 'Pagado')
-            .reduce((acc, fe) => acc + (Number(fe.monto) || 0), 0)
+            .reduce((acc, fe) => {
+              const monto = round2(Number(fe.monto) || 0);
+              const pagado = round2(Math.max(0, Number(fe.pagado) || 0));
+              return acc + Math.max(0, round2(monto - pagado));
+            }, 0)
         );
         const custodia = round2(
           (appConfig.custodyFunds || [])
@@ -2626,7 +2929,7 @@
           if (k !== 'Efectivo' && k !== 'Banco') otrosEsperado = round2(otrosEsperado + porMedio[k].esperado);
         });
 
-        const disponibleReal = round2(efectivoEsperado + bancoPropio + otrosEsperado - fijosPend);
+        const disponibleReal = round2(efectivoEsperado + bancoPropio + otrosEsperado);
 
         return {
           totalIngresos,
@@ -2652,7 +2955,7 @@
         dispEl.classList.toggle('negative', m.disponibleReal < 0);
 
         document.getElementById('metric-balance').textContent = fmtMoney(m.efectivoEsperado + m.bancoPropio);
-        document.getElementById('metric-fijos').textContent = '-' + fmtMoney(m.fijosPend).replace('-', '');
+        document.getElementById('metric-fijos').textContent = fmtMoney(m.fijosPend);
         document.getElementById('metric-custodia').textContent = '-' + fmtMoney(m.custodia).replace('-', '');
         document.getElementById('metric-ingresos').textContent = '+' + fmtMoney(m.totalIngresos);
         document.getElementById('metric-egresos').textContent = '-' + fmtMoney(m.totalEgresos);
@@ -2691,6 +2994,8 @@
         const custodyBanner = document.getElementById('custody-banner');
         custodyBanner.classList.toggle('hidden', m.custodia <= 0);
         document.getElementById('metric-custodia-banner').textContent = fmtMoney(m.custodia);
+
+        renderResumenFixedCard();
 
         // Categorías
         const catList = document.getElementById('category-bars-list');
@@ -2925,7 +3230,7 @@
           chip.querySelector('button').addEventListener('click', () => {
             if (list.length <= 1) return showToast('Debe haber al menos 1 categoría');
             appConfig.categories[cfgCatType].splice(idx, 1);
-            saveConfigLocal(appConfig);
+            persistConfigChange();
             renderEditableCategories();
             renderCategoryChips();
           });
@@ -2943,7 +3248,7 @@
           chip.querySelector('button').addEventListener('click', () => {
             if (appConfig.methods.length <= 1) return showToast('Debe haber al menos 1 medio');
             appConfig.methods.splice(idx, 1);
-            saveConfigLocal(appConfig);
+            persistConfigChange();
             renderEditableMethods();
             renderMethodButtons();
           });
@@ -2959,33 +3264,135 @@
           container.innerHTML = '<div class="empty-text">Sin elementos configurados.</div>';
           return;
         }
-        items.forEach((item, idx) => {
+        items.forEach((rawItem, idx) => {
+          const item = hasStatus ? normalizeFixedExpense(rawItem) : normalizeFixedIncome(rawItem);
+          appConfig[key][idx] = item;
           const row = document.createElement('div');
           row.className = 'list-row';
-          const statusBtn = hasStatus
-            ? `<button type="button" class="btn-sm" data-toggle="${idx}">${item.estado === 'Pagado' ? 'Pagado' : 'Pendiente'}</button>`
-            : '';
-          row.innerHTML = `
-            <div class="list-row-left">
-              <span class="list-row-title">${escapeHtml(item.nombre)}</span>
-            </div>
-            <div class="list-row-right">
-              <span class="amount-tag">${fmtMoney(item.monto)}</span>
-              ${statusBtn}
-              <button type="button" class="btn-sm danger" data-del="${idx}">×</button>
-            </div>
-          `;
           if (hasStatus) {
+            row.style.flexDirection = 'column';
+            row.style.alignItems = 'stretch';
+            row.style.gap = '6px';
+            const restante = Math.max(0, round2(item.monto - item.pagado));
+            const abonos = item.abonos || [];
+            const payBtn = (item.estado !== 'Pagado' && restante > 0)
+              ? `<button type="button" class="btn-sm solid" data-pay-fe="${idx}">Abonar / Validar</button>`
+              : '';
+            const detailBtn = abonos.length > 0
+              ? `<button type="button" class="btn-sm" data-toggle-abonos="${idx}">Detalle (${abonos.length})</button>`
+              : '';
+            const toggleLabel = item.estado === 'Pagado'
+              ? ((item.pagado > 0 || abonos.length > 0) ? 'Reiniciar mes' : 'Pagado')
+              : 'Pendiente';
+
+            row.innerHTML = `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <div class="list-row-left">
+                  <span class="list-row-title">${escapeHtml(item.nombre)}</span>
+                  <span class="list-row-sub">Pagado ${fmtMoney(item.pagado)} / ${fmtMoney(item.monto)} · Resta ${fmtMoney(restante)}</span>
+                </div>
+                <div class="list-row-right">
+                  ${payBtn}
+                  ${detailBtn}
+                  <button type="button" class="btn-sm" data-toggle="${idx}">${toggleLabel}</button>
+                  <button type="button" class="btn-sm danger" data-del="${idx}">×</button>
+                </div>
+              </div>
+              <div class="hidden" data-abonos-box="${idx}" style="border-top:1px solid var(--border); padding-top:6px; display:flex; flex-direction:column; gap:4px;"></div>
+            `;
+
+            if (payBtn) {
+              row.querySelector('[data-pay-fe]').addEventListener('click', () => openFixedPayModal(item));
+            }
+            if (detailBtn) {
+              const abonosBox = row.querySelector(`[data-abonos-box="${idx}"]`);
+              abonos.forEach((a) => {
+                const dStr = a.fecha ? new Date(a.fecha).toLocaleDateString('es-EC', { day: '2-digit', month: '2-digit' }) : '';
+                const line = document.createElement('div');
+                line.className = 'list-row-sub';
+                line.textContent = `${dStr} · ${a.metodo || 'Efectivo'} · ${fmtMoney(a.monto)} · ${a.detalle || 'Sin detalle'}`;
+                abonosBox.appendChild(line);
+              });
+              row.querySelector('[data-toggle-abonos]').addEventListener('click', () => {
+                abonosBox.classList.toggle('hidden');
+              });
+            }
             row.querySelector('[data-toggle]').addEventListener('click', () => {
-              item.estado = item.estado === 'Pagado' ? 'Pendiente' : 'Pagado';
-              saveConfigLocal(appConfig);
+              if (item.estado === 'Pagado') {
+                item.estado = 'Pendiente';
+                if (item.pagado > 0 || abonos.length > 0) {
+                  item.pagado = 0;
+                  item.abonos = [];
+                  showToast('Gasto fijo reiniciado para el mes');
+                }
+              } else {
+                item.estado = 'Pagado';
+              }
+              persistConfigChange();
               renderFixedList(key, containerId, hasStatus);
+              if (document.getElementById('view-resumen').classList.contains('active')) renderResumen();
             });
+          } else {
+            row.style.flexDirection = 'column';
+            row.style.alignItems = 'stretch';
+            row.style.gap = '6px';
+            const cobros = item.cobros || [];
+            const collectBtn = item.estado !== 'Cobrado'
+              ? `<button type="button" class="btn-sm solid" data-collect-fi="${idx}">Cobrar / Validar</button>`
+              : `<button type="button" class="btn-sm" data-reset-fi="${idx}">Reiniciar</button>`;
+            const detailBtn = cobros.length > 0
+              ? `<button type="button" class="btn-sm" data-toggle-cobros="${idx}">Detalle (${cobros.length})</button>`
+              : '';
+            const statusText = item.estado === 'Cobrado' ? 'Cobrado' : 'Pendiente por validar';
+
+            row.innerHTML = `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <div class="list-row-left">
+                  <span class="list-row-title">${escapeHtml(item.nombre)}</span>
+                  <span class="list-row-sub">${fmtMoney(item.monto)} · ${statusText}</span>
+                </div>
+                <div class="list-row-right">
+                  ${collectBtn}
+                  ${detailBtn}
+                  <button type="button" class="btn-sm danger" data-del="${idx}">×</button>
+                </div>
+              </div>
+              <div class="hidden" data-cobros-box="${idx}" style="border-top:1px solid var(--border); padding-top:6px; display:flex; flex-direction:column; gap:4px;"></div>
+            `;
+
+            const colBtnEl = row.querySelector('[data-collect-fi]');
+            if (colBtnEl) {
+              colBtnEl.addEventListener('click', () => openFixedCollectModal(item));
+            }
+            const resetBtnEl = row.querySelector('[data-reset-fi]');
+            if (resetBtnEl) {
+              resetBtnEl.addEventListener('click', () => {
+                item.estado = 'Pendiente';
+                persistConfigChange();
+                renderFixedList(key, containerId, hasStatus);
+                if (document.getElementById('view-resumen').classList.contains('active')) renderResumen();
+                showToast('Ingreso fijo reiniciado a Pendiente');
+              });
+            }
+            if (detailBtn) {
+              const cobrosBox = row.querySelector(`[data-cobros-box="${idx}"]`);
+              cobros.forEach((c) => {
+                const dStr = c.fecha ? new Date(c.fecha).toLocaleDateString('es-EC', { day: '2-digit', month: '2-digit' }) : '';
+                const line = document.createElement('div');
+                line.className = 'list-row-sub';
+                line.textContent = `${dStr} · ${c.metodo || 'Efectivo'} · +${fmtMoney(c.monto)} · ${c.detalle || 'Cobro validado'}`;
+                cobrosBox.appendChild(line);
+              });
+              row.querySelector('[data-toggle-cobros]').addEventListener('click', () => {
+                cobrosBox.classList.toggle('hidden');
+              });
+            }
           }
           row.querySelector('[data-del]').addEventListener('click', () => {
             appConfig[key].splice(idx, 1);
-            saveConfigLocal(appConfig);
+            persistConfigChange();
             renderFixedList(key, containerId, hasStatus);
+            if (document.getElementById('view-resumen').classList.contains('active')) renderResumen();
           });
           container.appendChild(row);
         });
@@ -3014,10 +3421,79 @@
           `;
           row.querySelector('[data-del]').addEventListener('click', () => {
             appConfig.custodyFunds.splice(idx, 1);
-            saveConfigLocal(appConfig);
+            persistConfigChange();
             renderCustodyList();
+            if (document.getElementById('view-resumen').classList.contains('active')) renderResumen();
           });
           container.appendChild(row);
+        });
+      }
+
+      function renderResumenFixedCard() {
+        const card = document.getElementById('resumen-fixed-card');
+        const fiContainer = document.getElementById('resumen-fixed-incomes-list');
+        const feContainer = document.getElementById('resumen-fixed-expenses-list');
+        if (!card || !fiContainer || !feContainer) return;
+
+        const fis = (appConfig.fixedIncomes || []).map(normalizeFixedIncome).filter((fi) => fi.activo !== false);
+        const fes = (appConfig.fixedExpenses || []).map(normalizeFixedExpense).filter((fe) => fe.activo !== false);
+
+        if (fis.length === 0 && fes.length === 0) {
+          card.classList.add('hidden');
+          return;
+        }
+        card.classList.remove('hidden');
+        fiContainer.innerHTML = '';
+        feContainer.innerHTML = '';
+
+        fis.forEach((fi) => {
+          const row = document.createElement('div');
+          row.className = 'list-row';
+          const btnHtml = fi.estado !== 'Cobrado'
+            ? `<button type="button" class="btn-sm solid" data-resumen-collect>Cobrar / Validar</button>`
+            : `<button type="button" class="btn-sm" data-resumen-reset-fi>Reiniciar</button>`;
+          row.innerHTML = `
+            <div class="list-row-left">
+              <span class="list-row-title">${escapeHtml(fi.nombre)}</span>
+              <span class="list-row-sub">Ingreso fijo · ${fmtMoney(fi.monto)} · ${fi.estado}</span>
+            </div>
+            <div class="list-row-right">${btnHtml}</div>
+          `;
+          const colBtn = row.querySelector('[data-resumen-collect]');
+          if (colBtn) colBtn.addEventListener('click', () => openFixedCollectModal(fi));
+          const rstBtn = row.querySelector('[data-resumen-reset-fi]');
+          if (rstBtn) {
+            rstBtn.addEventListener('click', () => {
+              const target = (appConfig.fixedIncomes || []).find((x) => x.id === fi.id);
+              if (target) {
+                target.estado = 'Pendiente';
+                persistConfigChange();
+                renderResumenFixedCard();
+                if (document.getElementById('view-config').classList.contains('active')) renderFixedList('fixedIncomes', 'cfg-fixed-incomes-list', false);
+                showToast('Ingreso fijo reiniciado a Pendiente');
+              }
+            });
+          }
+          fiContainer.appendChild(row);
+        });
+
+        fes.forEach((fe) => {
+          const restante = Math.max(0, round2(fe.monto - fe.pagado));
+          const row = document.createElement('div');
+          row.className = 'list-row';
+          const btnHtml = (fe.estado !== 'Pagado' && restante > 0)
+            ? `<button type="button" class="btn-sm solid" data-resumen-pay-fe>Abonar / Validar</button>`
+            : `<span class="amount-tag val-ok">Pagado</span>`;
+          row.innerHTML = `
+            <div class="list-row-left">
+              <span class="list-row-title">${escapeHtml(fe.nombre)}</span>
+              <span class="list-row-sub">Gasto fijo · Pagado ${fmtMoney(fe.pagado)} / ${fmtMoney(fe.monto)}</span>
+            </div>
+            <div class="list-row-right">${btnHtml}</div>
+          `;
+          const payBtn = row.querySelector('[data-resumen-pay-fe]');
+          if (payBtn) payBtn.addEventListener('click', () => openFixedPayModal(fe));
+          feContainer.appendChild(row);
         });
       }
 
@@ -3035,13 +3511,32 @@
           cap > 0 ? `Total con interés: ${fmtMoney(total)} · Cuota: ${fmtMoney(cuota)}/mes (${meses}m)` : '';
       }
 
+      function updateDebtMethodVisibility() {
+        const isNew = !editingDebtId;
+        const syncGroup = document.getElementById('debt-sync-only-group');
+        const methodGroup = document.getElementById('debt-method-group');
+        const methodLabel = document.getElementById('debt-method-label');
+        if (syncGroup) syncGroup.classList.toggle('hidden', !isNew);
+        if (methodGroup) methodGroup.classList.toggle('hidden', isNew && newDebtSyncOnly === 'Sí');
+        if (methodLabel) {
+          methodLabel.textContent = newDebtType === 'Por Pagar'
+            ? 'Medio donde entra el dinero'
+            : 'Medio de donde sale el dinero';
+        }
+      }
+
       function openDebtModal(debt = null, forcedType = null) {
         editingDebtId = debt ? debt.id : null;
+        pendingDebtId = debt ? debt.id : generateId('debt');
+        pendingDebtMovementId = debt ? null : generateId('debt_tx');
         newDebtType = debt ? debt.tipo : (forcedType || 'Por Cobrar');
+        newDebtSyncOnly = debt && debt.soloSincronizar ? 'Sí' : 'No';
         document.getElementById('debt-modal-title').textContent = debt
           ? (newDebtType === 'Por Cobrar' ? 'Editar préstamo' : 'Editar deuda')
           : (newDebtType === 'Por Cobrar' ? 'Registrar préstamo' : 'Registrar deuda');
         document.querySelectorAll('[data-debt-type]').forEach((b) => b.classList.toggle('active', b.dataset.debtType === newDebtType));
+        document.querySelectorAll('[data-debt-sync]').forEach((b) => b.classList.toggle('active', b.dataset.debtSync === newDebtSyncOnly));
+        updateDebtMethodVisibility();
 
         newDebtReturnsMoney = debt && debt.devuelveDinero === 'No' ? 'No' : 'Sí';
         document.querySelectorAll('[data-debt-returns]').forEach((b) => b.classList.toggle('active', b.dataset.debtReturns === newDebtReturnsMoney));
@@ -3073,6 +3568,8 @@
 
       function openPayModal(debt) {
         activePayDebtId = debt.id;
+        pendingPayRequestId = generateId('pay');
+        pendingPayMovementId = generateId('abono');
         const isCobrar = debt.tipo === 'Por Cobrar';
         const cuota = Number(debt.cuotaMensual) || debt.saldoPendiente;
         const suggested = Math.min(debt.saldoPendiente, cuota);
@@ -3165,7 +3662,7 @@
           Efectivo: round2(ef),
           Banco: round2(bk)
         };
-        saveConfigLocal(appConfig);
+        persistConfigChange();
         showToast('Saldos iniciales actualizados');
       });
 
@@ -3216,7 +3713,7 @@
         if (!val) return;
         if (!appConfig.categories[cfgCatType].includes(val)) {
           appConfig.categories[cfgCatType].push(val);
-          saveConfigLocal(appConfig);
+          persistConfigChange();
           renderEditableCategories();
           renderCategoryChips();
         }
@@ -3229,7 +3726,7 @@
         if (!val) return;
         if (!appConfig.methods.includes(val)) {
           appConfig.methods.push(val);
-          saveConfigLocal(appConfig);
+          persistConfigChange();
           renderEditableMethods();
           renderMethodButtons();
         }
@@ -3242,8 +3739,8 @@
         const nombre = nameEl.value.trim();
         const monto = parseFloat(amtEl.value);
         if (!nombre || isNaN(monto) || monto <= 0) return showToast('Completa concepto y monto');
-        appConfig.fixedIncomes.push({ id: generateId('fi'), nombre, monto: round2(monto), activo: true });
-        saveConfigLocal(appConfig);
+        appConfig.fixedIncomes.push({ id: generateId('fi'), nombre, monto: round2(monto), estado: 'Pendiente', activo: true, cobros: [] });
+        persistConfigChange();
         nameEl.value = '';
         amtEl.value = '';
         renderFixedList('fixedIncomes', 'cfg-fixed-incomes-list', false);
@@ -3255,8 +3752,8 @@
         const nombre = nameEl.value.trim();
         const monto = parseFloat(amtEl.value);
         if (!nombre || isNaN(monto) || monto <= 0) return showToast('Completa concepto y monto');
-        appConfig.fixedExpenses.push({ id: generateId('fe'), nombre, monto: round2(monto), estado: 'Pendiente', activo: true });
-        saveConfigLocal(appConfig);
+        appConfig.fixedExpenses.push({ id: generateId('fe'), nombre, monto: round2(monto), pagado: 0, estado: 'Pendiente', activo: true, abonos: [] });
+        persistConfigChange();
         nameEl.value = '';
         amtEl.value = '';
         renderFixedList('fixedExpenses', 'cfg-fixed-expenses-list', true);
@@ -3269,7 +3766,7 @@
         const monto = parseFloat(amtEl.value);
         if (!nombre || isNaN(monto) || monto <= 0) return showToast('Completa fondo y monto');
         appConfig.custodyFunds.push({ id: generateId('cf'), nombre, monto: round2(monto), intocable: true });
-        saveConfigLocal(appConfig);
+        persistConfigChange();
         nameEl.value = '';
         amtEl.value = '';
         renderCustodyList();
@@ -3294,13 +3791,12 @@
       forceSyncBtn.addEventListener('click', () => syncQueueAndRefresh(true));
 
       document.getElementById('save-remote-config-btn').addEventListener('click', async () => {
-        saveConfigLocal(appConfig);
+        const res = await persistConfigChange();
         if (!getWebhookUrl()) return showToast('Guardado local (sin URL)');
-        try {
-          await apiPost({ action: 'save_config', config: appConfig });
+        if (res.synced) {
           showToast('Configuración guardada en Google Sheets');
-        } catch (err) {
-          showToast('Guardado local. Error remoto: ' + err.message);
+        } else {
+          showToast('Guardado local. Se sincronizará al conectar');
         }
       });
 
@@ -3329,7 +3825,10 @@
         reader.onload = () => {
           try {
             const data = JSON.parse(reader.result);
-            if (data.config) saveConfigLocal(data.config);
+            if (data.config) {
+              appConfig = data.config;
+              persistConfigChange();
+            }
             if (Array.isArray(data.queue)) saveQueue(data.queue);
             if (data.snapshot) saveSnapshot(data.snapshot);
             renderConfigView();
@@ -3377,6 +3876,14 @@
         btn.addEventListener('click', () => {
           newDebtType = btn.dataset.debtType;
           document.querySelectorAll('[data-debt-type]').forEach((b) => b.classList.toggle('active', b === btn));
+          updateDebtMethodVisibility();
+        });
+      });
+      document.querySelectorAll('[data-debt-sync]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          newDebtSyncOnly = btn.dataset.debtSync;
+          document.querySelectorAll('[data-debt-sync]').forEach((b) => b.classList.toggle('active', b === btn));
+          updateDebtMethodVisibility();
         });
       });
       document.querySelectorAll('[data-debt-returns]').forEach((btn) => {
@@ -3387,19 +3894,28 @@
       });
 
       document.getElementById('save-debt-btn').addEventListener('click', async () => {
+        if (isSavingDebt) return;
         const persona = document.getElementById('debt-persona').value.trim();
         const capital = parseFloat(document.getElementById('debt-capital').value);
         const interes = parseFloat(document.getElementById('debt-interes').value) || 0;
         const mesesTotales = Math.max(1, parseInt(document.getElementById('debt-meses-totales').value, 10) || 1);
         const mesesPagados = Math.min(mesesTotales, Math.max(0, parseInt(document.getElementById('debt-meses-pagados').value, 10) || 0));
-        const metodoPrestamo = document.getElementById('debt-method').value;
+        const isNewDebt = !editingDebtId;
+        const existingDebt = editingDebtId ? snapshot.debts.find((d) => d.id === editingDebtId) : null;
+        const soloSincronizar = isNewDebt ? newDebtSyncOnly === 'Sí' : Boolean(existingDebt && existingDebt.soloSincronizar);
+        const recordMovement = isNewDebt && !soloSincronizar;
+        const metodoPrestamo = soloSincronizar ? '' : document.getElementById('debt-method').value;
         const prioridad = document.getElementById('debt-prioridad').value.trim();
         const detalle = document.getElementById('debt-detalle').value.trim();
 
         if (!persona || isNaN(capital) || capital <= 0) return showToast('Ingresa persona y capital > 0');
         if (newDebtType === 'Por Cobrar' && !detalle) return showToast('El detalle es obligatorio en préstamos');
 
-        const existingDebt = editingDebtId ? snapshot.debts.find((d) => d.id === editingDebtId) : null;
+        if (!editingDebtId && !pendingDebtId) pendingDebtId = generateId('debt');
+        if (recordMovement && !pendingDebtMovementId) pendingDebtMovementId = generateId('debt_tx');
+        const stableDebtId = editingDebtId || pendingDebtId;
+        const movementId = recordMovement ? pendingDebtMovementId : '';
+
         const effectiveInteres = newDebtReturnsMoney === 'No' ? 0 : interes;
         const totalOriginal = round2(capital * (1 + effectiveInteres / 100));
         const montoInteres = round2(Math.max(0, totalOriginal - capital));
@@ -3409,7 +3925,7 @@
         const mesesRestantes = Math.max(0, mesesTotales - mesesPagados);
 
         const debtPayload = {
-          id: editingDebtId || generateId('debt'),
+          id: stableDebtId,
           tipo: newDebtType,
           persona,
           capital: round2(capital),
@@ -3428,12 +3944,21 @@
           metodoPrestamo,
           devuelveDinero: newDebtReturnsMoney,
           metodoCobro: existingDebt ? (existingDebt.metodoCobro || '') : '',
-          detalleCobro: existingDebt ? (existingDebt.detalleCobro || '') : ''
+          detalleCobro: existingDebt ? (existingDebt.detalleCobro || '') : '',
+          soloSincronizar,
+          recordMovement,
+          movementId
         };
 
+        const saveDebtBtn = document.getElementById('save-debt-btn');
+        const origText = saveDebtBtn.textContent;
+        isSavingDebt = true;
+        saveDebtBtn.disabled = true;
+        saveDebtBtn.textContent = 'Guardando...';
         try {
           let savedDebt = debtPayload;
-          if (getWebhookUrl() && navigator.onLine) {
+          const isOnline = Boolean(getWebhookUrl() && navigator.onLine);
+          if (isOnline) {
             const res = await apiPost({ action: 'upsert_debt', debt: debtPayload });
             if (res.debt) savedDebt = res.debt;
           }
@@ -3441,13 +3966,279 @@
           if (idx >= 0) snapshot.debts[idx] = savedDebt;
           else snapshot.debts.unshift(savedDebt);
 
+          if (recordMovement) {
+            const isReceivable = newDebtType === 'Por Cobrar';
+            const metodoMov = metodoPrestamo || 'Efectivo';
+            const tx = {
+              id: movementId,
+              timestamp: new Date().toISOString(),
+              tipoBase: isReceivable ? 'Egreso' : 'Ingreso',
+              metodo: metodoMov,
+              tipo: `${isReceivable ? 'Egreso' : 'Ingreso'} (${metodoMov})`,
+              monto: round2(capital),
+              categoria: isReceivable ? 'Prestar dinero' : 'Deuda',
+              detalle: (isReceivable ? 'Préstamo a ' : 'Préstamo recibido de ') + persona + (detalle ? ' · ' + detalle : '')
+            };
+            if (isOnline) {
+              if (!snapshot.movements.some((m) => m.id === tx.id)) snapshot.movements.unshift(tx);
+            } else {
+              const q = getQueue();
+              if (!q.some((m) => m.id === tx.id)) {
+                q.push(tx);
+                saveQueue(q);
+              }
+            }
+          }
+
           saveSnapshot(snapshot);
           renderResumen();
           debtModal.classList.remove('open');
           editingDebtId = null;
+          pendingDebtId = null;
+          pendingDebtMovementId = null;
           showToast(newDebtType === 'Por Cobrar' ? 'Préstamo guardado' : 'Deuda guardada');
         } catch (err) {
           showToast('Error al guardar: ' + err.message);
+        } finally {
+          isSavingDebt = false;
+          saveDebtBtn.disabled = false;
+          saveDebtBtn.textContent = origText;
+        }
+      });
+
+      // Fixed expense pay modal
+      function openFixedPayModal(fe) {
+        const item = normalizeFixedExpense(fe);
+        activeFixedPayId = item.id;
+        pendingFixedPayAbonoId = generateId('fe_abono');
+        pendingFixedPayMovementId = generateId('fe_tx');
+        const restante = Math.max(0, round2(item.monto - item.pagado));
+        document.getElementById('fixed-pay-modal-title').textContent = `Abonar: ${item.nombre}`;
+        document.getElementById('fixed-pay-modal-info').textContent =
+          `Total: ${fmtMoney(item.monto)} · Pagado: ${fmtMoney(item.pagado)} · Resta: ${fmtMoney(restante)}`;
+        document.getElementById('fixed-pay-amount').value = restante.toFixed(2);
+        document.getElementById('fixed-pay-detail').value = '';
+        const sel = document.getElementById('fixed-pay-method');
+        sel.innerHTML = '';
+        (appConfig.methods || ['Efectivo', 'Banco']).forEach((m) => {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = m;
+          sel.appendChild(opt);
+        });
+        fixedPayModal.classList.add('open');
+      }
+
+      document.getElementById('close-fixed-pay-modal').addEventListener('click', () => fixedPayModal.classList.remove('open'));
+      document.getElementById('fixed-pay-full-btn').addEventListener('click', () => {
+        const fe = (appConfig.fixedExpenses || []).find((f) => f.id === activeFixedPayId);
+        if (fe) {
+          const item = normalizeFixedExpense(fe);
+          const restante = Math.max(0, round2(item.monto - item.pagado));
+          document.getElementById('fixed-pay-amount').value = restante.toFixed(2);
+        }
+      });
+      document.getElementById('confirm-fixed-pay-btn').addEventListener('click', async () => {
+        if (isPayingFixed) return;
+        const amount = parseFloat(document.getElementById('fixed-pay-amount').value);
+        const metodo = document.getElementById('fixed-pay-method').value || 'Efectivo';
+        const detalle = document.getElementById('fixed-pay-detail').value.trim();
+        if (!activeFixedPayId || isNaN(amount) || amount <= 0) return showToast('Monto inválido');
+        if (!detalle) {
+          document.getElementById('fixed-pay-detail').focus();
+          return showToast('El detalle es obligatorio');
+        }
+
+        if (!pendingFixedPayAbonoId) pendingFixedPayAbonoId = generateId('fe_abono');
+        if (!pendingFixedPayMovementId) pendingFixedPayMovementId = generateId('fe_tx');
+
+        const feIdx = (appConfig.fixedExpenses || []).findIndex((f) => f.id === activeFixedPayId);
+        if (feIdx < 0) return showToast('Gasto fijo no encontrado');
+
+        const confirmBtn = document.getElementById('confirm-fixed-pay-btn');
+        const origText = confirmBtn.textContent;
+        isPayingFixed = true;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Registrando...';
+        const nowIso = new Date().toISOString();
+        const feBefore = normalizeFixedExpense(appConfig.fixedExpenses[feIdx]);
+        const txLocal = {
+          id: pendingFixedPayMovementId,
+          timestamp: nowIso,
+          tipoBase: 'Egreso',
+          metodo,
+          tipo: `Egreso (${metodo})`,
+          monto: round2(amount),
+          categoria: 'Hogar',
+          detalle: `${feBefore.nombre} · ${detalle}`,
+          _fixedExpenseAbono: {
+            fixedExpenseId: activeFixedPayId,
+            abonoId: pendingFixedPayAbonoId,
+            detalle,
+            categoria: 'Hogar'
+          }
+        };
+
+        try {
+          if (getWebhookUrl() && navigator.onLine) {
+            await apiPost({
+              action: 'pay_fixed_expense',
+              fixedExpenseId: activeFixedPayId,
+              abonoId: pendingFixedPayAbonoId,
+              movementId: pendingFixedPayMovementId,
+              amount: round2(amount),
+              metodo,
+              detalle,
+              categoria: 'Hogar',
+              timestamp: nowIso,
+              recordMovement: true
+            });
+            await syncQueueAndRefresh(false);
+            showToast('Abono registrado');
+          } else {
+            if (!feBefore.abonos.some((a) => a.id === pendingFixedPayAbonoId)) {
+              feBefore.abonos.push({
+                id: pendingFixedPayAbonoId,
+                fecha: nowIso,
+                monto: round2(amount),
+                metodo,
+                detalle,
+                txId: pendingFixedPayMovementId
+              });
+              feBefore.pagado = round2(feBefore.pagado + round2(amount));
+              if (feBefore.pagado >= feBefore.monto - 0.005) feBefore.estado = 'Pagado';
+              appConfig.fixedExpenses[feIdx] = feBefore;
+              saveConfigLocal(appConfig);
+            }
+            const q = getQueue();
+            if (!q.some((item) => item.id === txLocal.id)) {
+              q.push(txLocal);
+              saveQueue(q);
+            }
+            showToast('Abono guardado en cola offline');
+          }
+          pendingFixedPayAbonoId = null;
+          pendingFixedPayMovementId = null;
+          fixedPayModal.classList.remove('open');
+          renderFixedList('fixedExpenses', 'cfg-fixed-expenses-list', true);
+          if (document.getElementById('view-resumen').classList.contains('active')) renderResumen();
+        } catch (err) {
+          showToast('Error al abonar: ' + err.message);
+        } finally {
+          isPayingFixed = false;
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = origText;
+        }
+      });
+
+      // Fixed income collect modal
+      function openFixedCollectModal(fi) {
+        const item = normalizeFixedIncome(fi);
+        activeFixedCollectId = item.id;
+        pendingFixedCollectCobroId = generateId('fi_cobro');
+        pendingFixedCollectMovementId = generateId('fi_tx');
+        document.getElementById('fixed-collect-modal-title').textContent = `Cobrar: ${item.nombre}`;
+        document.getElementById('fixed-collect-modal-info').textContent =
+          `Monto configurado: ${fmtMoney(item.monto)} · Estado actual: ${item.estado}`;
+        document.getElementById('fixed-collect-amount').value = item.monto.toFixed(2);
+        document.getElementById('fixed-collect-detail').value = '';
+        const sel = document.getElementById('fixed-collect-method');
+        sel.innerHTML = '';
+        (appConfig.methods || ['Efectivo', 'Banco']).forEach((m) => {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = m;
+          sel.appendChild(opt);
+        });
+        fixedCollectModal.classList.add('open');
+      }
+
+      document.getElementById('close-fixed-collect-modal').addEventListener('click', () => fixedCollectModal.classList.remove('open'));
+      document.getElementById('confirm-fixed-collect-btn').addEventListener('click', async () => {
+        if (isCollectingFixed) return;
+        const amount = parseFloat(document.getElementById('fixed-collect-amount').value);
+        const metodo = document.getElementById('fixed-collect-method').value || 'Efectivo';
+        const detalle = document.getElementById('fixed-collect-detail').value.trim();
+        if (!activeFixedCollectId || isNaN(amount) || amount <= 0) return showToast('Monto inválido');
+
+        if (!pendingFixedCollectCobroId) pendingFixedCollectCobroId = generateId('fi_cobro');
+        if (!pendingFixedCollectMovementId) pendingFixedCollectMovementId = generateId('fi_tx');
+
+        const fiIdx = (appConfig.fixedIncomes || []).findIndex((f) => f.id === activeFixedCollectId);
+        if (fiIdx < 0) return showToast('Ingreso fijo no encontrado');
+
+        const confirmBtn = document.getElementById('confirm-fixed-collect-btn');
+        const origText = confirmBtn.textContent;
+        isCollectingFixed = true;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Registrando...';
+        const nowIso = new Date().toISOString();
+        const fiBefore = normalizeFixedIncome(appConfig.fixedIncomes[fiIdx]);
+        const txLocal = {
+          id: pendingFixedCollectMovementId,
+          timestamp: nowIso,
+          tipoBase: 'Ingreso',
+          metodo,
+          tipo: `Ingreso (${metodo})`,
+          monto: round2(amount),
+          categoria: 'Sueldo / Trabajo',
+          detalle: `${fiBefore.nombre}${detalle ? ' · ' + detalle : ''}`,
+          _fixedIncomeCobro: {
+            fixedIncomeId: activeFixedCollectId,
+            cobroId: pendingFixedCollectCobroId,
+            detalle,
+            categoria: 'Sueldo / Trabajo'
+          }
+        };
+
+        try {
+          if (getWebhookUrl() && navigator.onLine) {
+            await apiPost({
+              action: 'collect_fixed_income',
+              fixedIncomeId: activeFixedCollectId,
+              cobroId: pendingFixedCollectCobroId,
+              movementId: pendingFixedCollectMovementId,
+              amount: round2(amount),
+              metodo,
+              detalle,
+              categoria: 'Sueldo / Trabajo',
+              timestamp: nowIso,
+              recordMovement: true
+            });
+            await syncQueueAndRefresh(false);
+            showToast('Ingreso fijo cobrado');
+          } else {
+            if (!fiBefore.cobros.some((c) => c.id === pendingFixedCollectCobroId)) {
+              fiBefore.cobros.push({
+                id: pendingFixedCollectCobroId,
+                fecha: nowIso,
+                monto: round2(amount),
+                metodo,
+                detalle,
+                txId: pendingFixedCollectMovementId
+              });
+              fiBefore.estado = 'Cobrado';
+              appConfig.fixedIncomes[fiIdx] = fiBefore;
+              saveConfigLocal(appConfig);
+            }
+            const q = getQueue();
+            if (!q.some((item) => item.id === txLocal.id)) {
+              q.push(txLocal);
+              saveQueue(q);
+            }
+            showToast('Cobro guardado en cola offline');
+          }
+          pendingFixedCollectCobroId = null;
+          pendingFixedCollectMovementId = null;
+          fixedCollectModal.classList.remove('open');
+          renderFixedList('fixedIncomes', 'cfg-fixed-incomes-list', false);
+          if (document.getElementById('view-resumen').classList.contains('active')) renderResumen();
+        } catch (err) {
+          showToast('Error al cobrar: ' + err.message);
+        } finally {
+          isCollectingFixed = false;
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = origText;
         }
       });
 
@@ -3463,6 +4254,7 @@
         }
       });
       document.getElementById('confirm-pay-btn').addEventListener('click', async () => {
+        if (isPayingDebt) return;
         const amount = parseFloat(document.getElementById('pay-amount').value);
         const mesesAbonados = Math.max(0, parseInt(document.getElementById('pay-months').value, 10) || 0);
         const metodo = document.getElementById('pay-method').value;
@@ -3473,29 +4265,43 @@
           document.getElementById('pay-detail').focus();
           return showToast('El detalle es obligatorio para registrar el cobro/abono');
         }
+        if (!getWebhookUrl() || !navigator.onLine) {
+          return showToast('Conéctate para registrar cobros en Google Sheets');
+        }
 
+        if (!pendingPayRequestId) pendingPayRequestId = generateId('pay');
+        if (!pendingPayMovementId) pendingPayMovementId = generateId('abono');
+
+        const confirmPayBtn = document.getElementById('confirm-pay-btn');
+        const origText = confirmPayBtn.textContent;
+        isPayingDebt = true;
+        confirmPayBtn.disabled = true;
+        confirmPayBtn.textContent = 'Registrando...';
         try {
-          if (getWebhookUrl() && navigator.onLine) {
-            await apiPost({
-              action: 'pay_debt',
-              debtId: activePayDebtId,
-              amount: round2(amount),
-              mesesAbonados,
-              metodo,
-              metodoCobro: metodo,
-              detalleCobro,
-              note: detalleCobro,
-              recordMovement,
-              movementId: generateId('abono')
-            });
-            payModal.classList.remove('open');
-            showToast('Cobro / abono registrado');
-            syncQueueAndRefresh(false);
-          } else {
-            showToast('Conéctate para registrar cobros en Google Sheets');
-          }
+          await apiPost({
+            action: 'pay_debt',
+            requestId: pendingPayRequestId,
+            debtId: activePayDebtId,
+            amount: round2(amount),
+            mesesAbonados,
+            metodo,
+            metodoCobro: metodo,
+            detalleCobro,
+            note: detalleCobro,
+            recordMovement,
+            movementId: pendingPayMovementId
+          });
+          pendingPayRequestId = null;
+          pendingPayMovementId = null;
+          payModal.classList.remove('open');
+          showToast('Cobro / abono registrado');
+          syncQueueAndRefresh(false);
         } catch (err) {
           showToast('Error al registrar: ' + err.message);
+        } finally {
+          isPayingDebt = false;
+          confirmPayBtn.disabled = false;
+          confirmPayBtn.textContent = origText;
         }
       });
 
@@ -3524,7 +4330,10 @@
             snapshot.movements = [];
           }
           if (targets.includes('Deudas')) snapshot.debts = [];
-          if (targets.includes('Configuracion')) saveConfigLocal(JSON.parse(JSON.stringify(DEFAULT_CONFIG)));
+          if (targets.includes('Configuracion')) {
+            saveConfigLocal(JSON.parse(JSON.stringify(DEFAULT_CONFIG)));
+            localStorage.removeItem(STORAGE_KEYS.CONFIG_DIRTY);
+          }
           saveSnapshot(snapshot);
           resetModal.classList.remove('open');
           renderMethodButtons();
